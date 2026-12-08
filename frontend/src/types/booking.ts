@@ -1,0 +1,72 @@
+export type SlotState = 'available' | 'selected' | 'booked' | 'locked' | 'blocked' | 'cancelled_open';
+
+export type BookingStatus = 'confirmed' | 'cancelled' | 'completed' | 'expired' | 'no_show';
+
+export type BookingSource = 'online' | 'admin_manual';
+
+export interface HourlySlot {
+  hour: number;
+  label: string;
+  state: SlotState;
+  isPast?: boolean;
+  isSelectable?: boolean;
+  note?: string;
+  bookingCode?: string;
+  customerName?: string;
+}
+
+export interface PublicTurfInfo {
+  turf_name: string;
+  venue_address: string;
+  contact_number: string;
+  opening_time: string;
+  closing_time: string;
+  operating_days: string[];
+  slot_duration_minutes: number;
+  temp_lock_minutes: number;
+  cancellation_cutoff_hours: number;
+  surface_spec: string;
+  turf_dimensions: string;
+  facility_notes: Record<string, string>;
+  timezone: string;
+}
+
+export interface AvailabilityResponse {
+  date: string;
+  is_operating_day: boolean;
+  opening_time: string;
+  closing_time: string;
+  slot_duration_minutes: number;
+  timezone: string;
+  slots: Array<{
+    hour: number;
+    label: string;
+    state: Exclude<SlotState, 'selected'>;
+    is_past: boolean;
+    is_selectable: boolean;
+  }>;
+}
+
+export interface SlotLockResponse {
+  lock_group_id: string;
+  lock_token: string;
+  date: string;
+  hours: number[];
+  expires_at: string;
+  ttl_seconds: number;
+}
+
+export interface PublicBookingResponse {
+  booking_code: string;
+  customer_name: string;
+  masked_mobile: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  duration_label: string;
+  slot_count: number;
+  status: BookingStatus;
+  cancellation_eligible: boolean;
+  cancellation_cutoff_hours: number;
+  eligibility_reason: string;
+}

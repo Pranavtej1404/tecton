@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #87947A;
+    color: #1A1E18;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #B84438;
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle artificial turf fibre pattern */
+.turf-texture {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(70, 84, 66, 0.06) 0px,
+    rgba(70, 84, 66, 0.06) 2px,
+    transparent 2px,
+    transparent 10px
+  );
+}
+
+/* Warm tactile paper grain for beige scorecard & editorial cards */
+.paper-texture {
+  background-image: radial-gradient(rgba(41, 45, 39, 0.035) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

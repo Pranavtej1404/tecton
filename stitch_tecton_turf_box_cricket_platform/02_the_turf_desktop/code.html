@@ -1,0 +1,282 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Turf — Tecton Turf</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turf-sage': '#87947A',
+        'on-turf-sage': '#1A1E18',
+        'deep-pitch': '#465442',
+        'on-deep-pitch': '#EAE5D8',
+        'moss-grey': '#A6AD9A',
+        'on-moss-grey': '#1D211B',
+        'warm-beige': '#EAE5D8',
+        'on-warm-beige': '#292D27',
+        'boundary-sand': '#C9BEA8',
+        'on-boundary-sand': '#292D27',
+        'cricket-red': '#B84438',
+        'on-cricket-red': '#F5F2EB',
+        'ink': '#292D27',
+        'on-ink': '#EAE5D8',
+        'muted-beige': '#E3DDCE',
+        'on-muted-beige': '#292D27',
+        'input-beige': '#DDD7C9',
+        'on-input-beige': '#292D27',
+        'warm-off-white': '#F5F2EB',
+        'secondary-ink': '#4A5047',
+        'pitch-ochre': '#B38A40',
+        'on-pitch-ochre': '#1A1E18',
+        'slate-moss': '#5B6456',
+        'on-slate-moss': '#EAE5D8',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '52px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'ball-roll': '900ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ball-roll': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ball-roll': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .turf-texture { background-image: repeating-linear-gradient(90deg, rgba(70,84,66,0.06) 0px, rgba(70,84,66,0.06) 2px, transparent 2px, transparent 10px); }
+  </style>
+</head>
+<body class="bg-turf-sage text-on-turf-sage font-body min-h-[1024px] flex flex-col turf-texture" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- PUBLIC NAVIGATION -->
+  <header class="bg-deep-pitch text-on-deep-pitch border-b border-boundary-sand sticky top-0 z-40">
+    <div class="max-w-[1360px] mx-auto px-8 h-20 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <svg class="w-8 h-8 shrink-0" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="33" height="33" rx="3" stroke="#C9BEA8" stroke-width="1.5"></rect>
+          <line x1="12" y1="9" x2="12" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="18" y1="9" x2="18" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="24" y1="9" x2="24" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <circle cx="27" cy="24" r="4" fill="#B84438" stroke="#EAE5D8" stroke-width="0.75"></circle>
+        </svg>
+        <div class="flex flex-col">
+          <span class="font-headline text-headline-sm uppercase tracking-widest leading-none text-on-deep-pitch">Tecton Turf</span>
+          <span class="font-label text-label-sm uppercase tracking-widest text-on-deep-pitch">Box Cricket Club</span>
+        </div>
+      </a>
+
+      <nav class="flex items-center gap-8" aria-label="Primary Navigation">
+        <a href="/" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Home</a>
+        <a href="/turf" class="flex items-center gap-2 font-label text-label-lg uppercase tracking-wider text-on-deep-pitch">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#B84438"></circle><path d="M7 5.5C10.5 9.5 10.5 14.5 7 18.5" stroke="#EAE5D8" stroke-width="1.5" stroke-dasharray="2 1.5" fill="none"></path></svg>
+          <span>The Turf</span>
+        </a>
+        <a href="/book" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Book a Slot</a>
+        <a href="/manage-booking" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Manage Booking</a>
+        <a href="/book" class="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 bg-cricket-red text-on-cricket-red rounded-sm border border-cricket-red hover:bg-warm-beige hover:text-on-warm-beige transition-colors duration-state-change">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Book a Slot</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- EDITORIAL HEADING + LARGE VENUE PHOTO -->
+    <section class="max-w-[1360px] mx-auto px-8 pt-12 pb-16">
+      <div class="grid grid-cols-12 gap-8 items-end mb-8">
+        <div class="col-span-7">
+          <span class="font-label text-label-md uppercase tracking-widest text-on-turf-sage">The Ground</span>
+          <h1 class="font-display text-display-xl uppercase text-on-turf-sage mt-1">Built For Clean Bounce &amp; Sharp Sightlines.</h1>
+        </div>
+        <div class="col-span-5 border-l border-boundary-sand pl-6">
+          <p class="font-body text-body-md text-on-turf-sage">
+            Every specification at Tecton Turf—from overhead net clearance to floodlight placement—is designed around uninterrupted box cricket.
+          </p>
+        </div>
+      </div>
+
+      <div class="border border-boundary-sand p-3 bg-moss-grey rounded-md">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBu6owDx3ZW3OJGiq9AmJ8guc71R_f--sioxQPRXzm9d2qF1AsZt5QtZutJFyt0tcH-JZEv8e4JQNYakE9R4tV3FLEQWXA9LGkU9Ecg6q7lHf7EuwwdsWsk41Xpn8nGqx3cOQpqG5JyytWwGrsVDoE9Gc967f2FsakaShCAmOC1nvUgbx1E9GrlqjhglioPOtcfmenAymwsrmKOfxEyqnu8_V4EUVomnKKGdXjTbtPY6XH1SIMZUJ5GZA" alt="Wide view of Tecton Turf box cricket venue" class="w-full h-[460px] object-cover rounded-sm">
+      </div>
+    </section>
+
+    <!-- ASYMMETRICAL GALLERY + TURF DETAILS -->
+    <section class="bg-warm-beige text-on-warm-beige border-y border-boundary-sand py-16">
+      <div class="max-w-[1360px] mx-auto px-8 grid grid-cols-12 gap-10">
+        <div class="col-span-5 flex flex-col gap-6">
+          <h2 class="font-headline text-headline-lg uppercase">Venue Specifications</h2>
+          <p class="font-body text-body-md text-on-warm-beige">
+            Verified venue measurements and operating hours are managed directly in Admin Settings and reflected below.
+          </p>
+          <dl class="divide-y divide-boundary-sand border-y border-boundary-sand">
+            <div class="py-3.5 flex items-center justify-between">
+              <dt class="font-label text-label-md uppercase text-secondary-ink">Playing Surface</dt>
+              <dd class="font-body text-body-md font-medium">[Editable Surface Spec]</dd>
+            </div>
+            <div class="py-3.5 flex items-center justify-between">
+              <dt class="font-label text-label-md uppercase text-secondary-ink">Turf Dimensions</dt>
+              <dd class="font-mono text-mono-md">[Editable Length × Width]</dd>
+            </div>
+            <div class="py-3.5 flex items-center justify-between">
+              <dt class="font-label text-label-md uppercase text-secondary-ink">Slot Duration</dt>
+              <dd class="font-mono text-mono-md">1 Hour (Fixed)</dd>
+            </div>
+            <div class="py-3.5 flex items-center justify-between">
+              <dt class="font-label text-label-md uppercase text-secondary-ink">Operating Hours</dt>
+              <dd class="font-mono text-mono-md">[Configured Hours]</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="col-span-7 grid grid-cols-12 gap-4">
+          <div class="col-span-7 border border-boundary-sand p-2 bg-muted-beige rounded-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBi2brUflLZnGdGotBhC2fPP5SAQusWVohb3LDsxFBbBijgz6hfSIHQm7QhLs8p9ZR9ms9Vo3B3yKzQE5loGkKW5Ev2og9iDmd4OT8ekqhJslWQOKMfZ_lycCQd1lP715UX8v6HuNUF0F04U9V7wk7SRFyW44hJUUVAuwW_PciLxSEJ5wDZS9OeMzJBQA5AxQDpvjJ4zhNPi7wfberLGSisaviRkS1ccFvjILIuHbd-FjGaOy2-hBTvWIM" alt="Batter in action on Tecton Turf" class="w-full h-72 object-cover rounded-sm">
+          </div>
+          <div class="col-span-5 border border-boundary-sand p-2 bg-muted-beige rounded-sm mt-8">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA42C69RSIv8kIn1hq0esIWhWAhykfp5WWjV4IQ-wzStt5V5mzQhwxg5LNS_y8s-WPguGTpw2uJ6M6K2d6z3EVwLgwDv9xEgtfXtsWYmiyrD7SPy6lX0MqcOnkjzXiUF_wdbSEjDIATQz1agkP28RTDco1Vuc8j_ubWJbdK10qTMHMntjS7VnZ5J5Ed2k0PDCWoPxVZKFdlkA40KwUYyTF4qUSZ3_dKcfbOpxRe5q3vKleoIiaE-zCSETQbE1P6" alt="Players dugout and seating" class="w-full h-64 object-cover rounded-sm">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FACILITIES SECTION -->
+    <section class="max-w-[1360px] mx-auto px-8 py-16">
+      <h2 class="font-headline text-headline-lg uppercase text-on-turf-sage mb-8">Club Facilities</h2>
+      <div class="grid grid-cols-3 gap-6">
+        <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-6 flex flex-col gap-2">
+          <span class="material-symbols-outlined text-[24px] text-cricket-red" aria-hidden="true">light_mode</span>
+          <h3 class="font-headline text-headline-sm uppercase">Floodlit Enclosure</h3>
+          <p class="font-body text-body-sm text-secondary-ink">[Configurable facility note — lighting details]</p>
+        </div>
+        <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-6 flex flex-col gap-2">
+          <span class="material-symbols-outlined text-[24px] text-cricket-red" aria-hidden="true">sports_cricket</span>
+          <h3 class="font-headline text-headline-sm uppercase">Pitch &amp; Stumps</h3>
+          <p class="font-body text-body-sm text-secondary-ink">[Configurable facility note — pitch &amp; equipment]</p>
+        </div>
+        <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-6 flex flex-col gap-2">
+          <span class="material-symbols-outlined text-[24px] text-cricket-red" aria-hidden="true">weekend</span>
+          <h3 class="font-headline text-headline-sm uppercase">Dugout &amp; Parking</h3>
+          <p class="font-body text-body-sm text-secondary-ink">[Configurable facility note — seating &amp; parking]</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOCATION AND CONTACT SECTION (INTEGRATED AT BOTTOM OF THE TURF PAGE) -->
+    <section id="location" class="bg-moss-grey text-on-moss-grey border-t border-boundary-sand py-16">
+      <div class="max-w-[1360px] mx-auto px-8 grid grid-cols-12 gap-10 items-stretch">
+        <div class="col-span-5 bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-8 flex flex-col justify-between gap-6">
+          <div class="flex flex-col gap-4">
+            <span class="font-label text-label-md uppercase tracking-widest text-deep-pitch">Location &amp; Contact</span>
+            <h2 class="font-headline text-headline-lg uppercase">Find Tecton Turf</h2>
+            <div class="space-y-4 pt-2 border-t border-boundary-sand">
+              <div>
+                <span class="font-label text-label-sm uppercase text-secondary-ink">Turf Address</span>
+                <p class="font-body text-body-md font-medium mt-0.5">[Editable Turf Street Address, City, PIN]</p>
+              </div>
+              <div>
+                <span class="font-label text-label-sm uppercase text-secondary-ink">Club Desk Phone</span>
+                <p class="font-mono text-mono-md mt-0.5">[Editable Contact Number]</p>
+              </div>
+              <div>
+                <span class="font-label text-label-sm uppercase text-secondary-ink">Operating Hours</span>
+                <p class="font-mono text-mono-md mt-0.5">[Editable Opening – Closing Hours]</p>
+              </div>
+            </div>
+          </div>
+          <a href="/book" class="inline-flex items-center justify-center min-h-[44px] px-6 py-3 bg-cricket-red text-on-cricket-red rounded-sm hover:bg-deep-pitch transition-colors duration-state-change">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Book a Slot</span>
+          </a>
+        </div>
+
+        <div class="col-span-7 grid grid-cols-2 gap-4">
+          <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-6 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-md uppercase text-secondary-ink">Map Preview</span>
+              <span class="material-symbols-outlined text-[20px] text-cricket-red" aria-hidden="true">map</span>
+            </div>
+            <div class="my-6 h-48 bg-muted-beige border border-boundary-sand rounded-sm flex flex-col items-center justify-center text-center p-4">
+              <span class="material-symbols-outlined text-[32px] text-deep-pitch mb-2" aria-hidden="true">location_on</span>
+              <span class="font-label text-label-md uppercase text-on-muted-beige">Tecton Turf Ground</span>
+              <span class="font-body text-body-sm text-secondary-ink mt-1">Embedded map coordinates appear once address is configured.</span>
+            </div>
+            <span class="font-body text-body-sm text-secondary-ink">Direct gate entry from main road.</span>
+          </div>
+          <div class="border border-boundary-sand p-2 bg-warm-beige rounded-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQCBg_tI82BX_zVIWPEeNkxT2DsMlpP-BJo4r6NYViyQLH-qYCGYDa7kePAXp4BGXBDE68GSzc5EXf5ZKiGG7SBR4mwOICERNT6BSfnPKnI59nFbhY8ZHLARIEzko_eRbU97u1s9_Knif8A4awci15c5LUa3jLBblBJdEb3uUWEiJW4r31e7BJ-066dAEmQ1r828qyMncjdFovM6z3wHCudwk06Zm58NxwBAKTldWRHeB62_TZcKeAYImNdbtUnAs" alt="Tecton Turf ground at night" class="w-full h-full object-cover rounded-sm">
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-deep-pitch text-on-deep-pitch border-t border-boundary-sand py-10">
+    <div class="max-w-[1360px] mx-auto px-8 flex items-center justify-between text-body-sm text-on-deep-pitch">
+      <span>© 2026 Tecton Turf. All match slots are 60 minutes.</span>
+      <a href="/admin/login" class="font-label text-label-sm uppercase tracking-wider hover:text-on-deep-pitch">Admin Login</a>
+    </div>
+  </footer>
+
+
+
+</body></html>

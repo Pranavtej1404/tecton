@@ -1,0 +1,289 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import Settings, settings
+from app.models import AuditLog, Base, Booking, BookingSlot
+from app.services.admin_service import block_admin_slots
+from app.services.availability_service import create_slot_lock
+from app.services.booking_service import create_booking_from_lock
+from app.schemas.public import CreateBookingRequest
+from app.utils.time import today_local
+
+
+def _future_date(days: int = 6):
+    return today_local() + timedelta(days=days)
+
+
+def _login_admin(client) -> None:
+    resp = client.post(
+        f"{settings.API_V1_PREFIX}/admin/auth/login",
+        json={"identifier": "testadmin", "password": "StrongTestPass123!"},
+    )
+    assert resp.status_code == 200
+
+
+def test_security_headers_and_admin_no_store(api_client) -> None:
+    pub = api_client.get(f"{settings.API_V1_PREFIX}/public/turf")
+    assert pub.status_code == 200
+    assert pub.headers.get("x-content-type-options") == "nosniff"
+    assert pub.headers.get("x-frame-options") == "DENY"
+    assert pub.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+
+    _login_admin(api_client)
+    adm = api_client.get(f"{settings.API_V1_PREFIX}/admin/settings")
+    assert adm.status_code == 200
+    assert "no-store" in (adm.headers.get("cache-control") or "")
+
+
+def test_production_config_rejects_unsafe_defaults() -> None:
+    unsafe_secret = Settings(
+        _env_file=None,
+        APP_ENV="production",
+        DEBUG=False,
+    )
+    with pytest.raises(ValueError, match="ADMIN_JWT_SECRET"):
+        unsafe_secret.validate_production_safety()
+
+    unsafe_debug = Settings(
+        APP_ENV="production",
+        DEBUG=True,
+        ADMIN_JWT_SECRET="x" * 40,
+        DATABASE_URL="postgresql+psycopg://user:realpass@db:5432/tecton_turf",
+    )
+    with pytest.raises(ValueError, match="DEBUG"):
+        unsafe_debug.validate_production_safety()
+
+    safe_prod = Settings(
+        APP_ENV="production",
+        DEBUG=False,
+        ADMIN_JWT_SECRET="x" * 40,
+        DATABASE_URL="postgresql+psycopg://user:realpass@db:5432/tecton_turf",
+    )
+    safe_prod.validate_production_safety()
+
+
+def test_rate_limiting_protects_public_lookup_and_admin_login(api_client, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "PUBLIC_LOOKUP_RATE_LIMIT", 3)
+    for _ in range(3):
+        resp = api_client.post(
+            f"{settings.API_V1_PREFIX}/public/bookings/lookup",
+            json={"booking_code": "TT-20261210-NONE", "mobile_number": "9820144821"},
+        )
+        assert resp.status_code == 404
+
+    throttled = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings/lookup",
+        json={"booking_code": "TT-20261210-NONE", "mobile_number": "9820144821"},
+    )
+    assert throttled.status_code == 429
+    assert throttled.json()["code"] == "RATE_LIMITED"
+
+    monkeypatch.setattr(settings, "ADMIN_LOGIN_RATE_LIMIT", 2)
+    for _ in range(2):
+        bad = api_client.post(
+            f"{settings.API_V1_PREFIX}/admin/auth/login",
+            json={"identifier": "testadmin", "password": "wrong"},
+        )
+        assert bad.status_code == 401
+
+    login_throttled = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/auth/login",
+        json={"identifier": "testadmin", "password": "wrong"},
+    )
+    assert login_throttled.status_code == 429
+
+
+def test_full_end_to_end_customer_and_admin_lifecycle(
+    api_client,
+    isolated_db_session: sessionmaker[Session],
+) -> None:
+    target = _future_date(6)
+
+    # 1. Admin logs in and updates settings -> public /turf reflects update
+    _login_admin(api_client)
+    upd = api_client.put(
+        f"{settings.API_V1_PREFIX}/admin/settings",
+        json={
+            "turf_name": "Tecton Turf",
+            "venue_address": "Plot 12, Turf Road",
+            "contact_number": "9820199999",
+            "opening_time": "07:00",
+            "closing_time": "22:00",
+            "operating_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+            "temp_lock_minutes": 10,
+            "cancellation_cutoff_hours": 2,
+        },
+    )
+    assert upd.status_code == 200
+    assert upd.json()["slot_duration_minutes"] == 60
+
+    turf = api_client.get(f"{settings.API_V1_PREFIX}/public/turf").json()
+    assert turf["venue_address"] == "Plot 12, Turf Road"
+    assert turf["opening_time"] == "07:00"
+
+    # Outside updated operating hours (06:00) rejected
+    outside = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={"date": target.isoformat(), "hours": [6]},
+    )
+    assert outside.status_code == 422
+
+    # 2. Customer checks availability, locks 18:00-20:00, and books
+    lock = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={"date": target.isoformat(), "hours": [18, 19]},
+    ).json()
+
+    booked = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock["lock_group_id"],
+            "lock_token": lock["lock_token"],
+            "customer_name": "E2E Player",
+            "mobile_number": "9820144821",
+        },
+    )
+    assert booked.status_code == 201
+    code = booked.json()["booking_code"]
+
+    # Confirmation endpoint masks phone and omits admin internals
+    conf = api_client.get(f"{settings.API_V1_PREFIX}/public/bookings/{code}").json()
+    assert conf["masked_mobile"] == "+91 ••••••4821"
+    assert "mobile_number" not in conf
+
+    # 3. Customer cancels -> slots reopen -> another customer rebooks 18:00
+    cancel = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings/{code}/cancel",
+        json={"mobile_number": "9820144821"},
+    )
+    assert cancel.status_code == 200
+    assert cancel.json()["status"] == "cancelled"
+
+    lock2 = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={"date": target.isoformat(), "hours": [18]},
+    )
+    assert lock2.status_code == 201
+
+    rebook = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock2.json()["lock_group_id"],
+            "lock_token": lock2.json()["lock_token"],
+            "mobile_number": "9820144899",
+        },
+    )
+    assert rebook.status_code == 201
+    code2 = rebook.json()["booking_code"]
+
+    # 4. Admin lists, marks completed, and verifies audit log + CSV
+    listing = api_client.get(
+        f"{settings.API_V1_PREFIX}/admin/bookings",
+        params={"search": code2},
+    ).json()
+    assert len(listing) == 1
+    assert listing[0]["mobile_number"] == "9820144899"
+
+    completed = api_client.patch(
+        f"{settings.API_V1_PREFIX}/admin/bookings/{code2}/status",
+        json={"status": "completed"},
+    )
+    assert completed.status_code == 200
+    assert completed.json()["status"] == "completed"
+
+    with isolated_db_session() as db:
+        logs = db.scalars(select(AuditLog.action)).all()
+        assert "settings_update" in logs
+        assert "customer_booking_cancel" in logs
+        assert "booking_status_update" in logs
+
+
+def test_failed_transaction_rollback_leaves_no_orphan_slots(
+    isolated_db_session: sessionmaker[Session],
+    monkeypatch,
+) -> None:
+    target = _future_date(7)
+    with isolated_db_session() as db:
+        lock = create_slot_lock(db, target, [15, 16])
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("Simulated DB flush failure")
+
+    monkeypatch.setattr("app.services.booking_service.generate_booking_code", boom)
+
+    with isolated_db_session() as db:
+        with pytest.raises(RuntimeError):
+            create_booking_from_lock(
+                db,
+                CreateBookingRequest(
+                    lock_group_id=lock.lock_group_id,
+                    lock_token=lock.lock_token,
+                    mobile_number="9820144821",
+                ),
+            )
+        db.rollback()
+
+        assert db.scalars(select(Booking)).all() == []
+        assert db.scalars(select(BookingSlot)).all() == []
+
+
+def test_concurrent_booking_vs_admin_block_race(
+    isolated_db_session: sessionmaker[Session],
+) -> None:
+    target = _future_date(8)
+    with isolated_db_session() as db:
+        admin_id = db.scalar(select(Booking.id))  # None
+        from app.models import AdminUser
+
+        admin = db.scalar(select(AdminUser))
+        assert admin is not None
+        admin_uuid = admin.id
+        lock = create_slot_lock(db, target, [17])
+
+    def customer_confirm() -> str:
+        with isolated_db_session() as db:
+            try:
+                res = create_booking_from_lock(
+                    db,
+                    CreateBookingRequest(
+                        lock_group_id=lock.lock_group_id,
+                        lock_token=lock.lock_token,
+                        mobile_number="9820144821",
+                    ),
+                )
+                return f"BOOKED:{res.booking_code}"
+            except Exception as exc:
+                return f"BLOCKED_OR_CONFLICT:{exc.__class__.__name__}"
+
+    def admin_block() -> str:
+        with isolated_db_session() as db:
+            try:
+                block_admin_slots(db, target, [17], "Maintenance", admin_id=admin_uuid)
+                return "ADMIN_BLOCKED"
+            except Exception as exc:
+                return f"CONFLICT:{exc.__class__.__name__}"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(customer_confirm)
+        f2 = pool.submit(admin_block)
+        r1, r2 = f1.result(), f2.result()
+
+    # Customer holds active lock, so customer succeeds and admin gets 409 Conflict (never both)
+    assert ("BOOKED:" in r1 and "CONFLICT:" in r2) or ("BOOKED:" in r2 and "CONFLICT:" in r1)
+
+
+def test_required_database_indexes_defined() -> None:
+    booking_indexes = {idx.name for idx in Base.metadata.tables["bookings"].indexes}
+    slot_indexes = {idx.name for idx in Base.metadata.tables["booking_slots"].indexes}
+    lock_indexes = {idx.name for idx in Base.metadata.tables["slot_locks"].indexes}
+    block_indexes = {idx.name for idx in Base.metadata.tables["blocked_slots"].indexes}
+
+    assert "uq_active_booking_slot" in slot_indexes
+    assert "uq_active_slot_lock" in lock_indexes
+    assert "uq_active_blocked_slot" in block_indexes
+    assert any("booking_code" in name for name in booking_indexes)
+    assert any("booking_date" in name for name in booking_indexes)

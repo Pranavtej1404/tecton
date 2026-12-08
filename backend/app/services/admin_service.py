@@ -1,0 +1,420 @@
+import csv
+import io
+import uuid
+from datetime import date
+
+from fastapi import HTTPException, status
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.security import verify_password
+from app.models.admin_user import AdminUser
+from app.models.audit_log import AuditLog
+from app.models.blocked_slot import BlockedSlot
+from app.models.booking import Booking
+from app.models.booking_slot import BookingSlot
+from app.models.slot_lock import SlotLock
+from app.schemas.admin import AdminActivityResponse, AdminBookingItem, AdminDashboardResponse
+from app.services.audit_service import record_audit_log
+from app.services.availability_service import get_public_availability, release_expired_locks
+from app.utils.booking_helpers import acquire_slot_advisory_locks
+from app.utils.time import format_hour_range, now_utc, pad_hour, today_local
+
+
+def authenticate_admin(db: Session, identifier: str, password: str) -> AdminUser:
+    clean_id = identifier.strip().lower()
+    admin = db.scalar(
+        select(AdminUser).where(
+            or_(
+                AdminUser.username == clean_id,
+                AdminUser.email == clean_id,
+            )
+        )
+    )
+    if admin is None or not admin.is_active or not verify_password(password, admin.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "detail": "Invalid admin credentials.",
+                "code": "INVALID_CREDENTIALS",
+            },
+        )
+    return admin
+
+
+def to_admin_booking_item(booking: Booking) -> AdminBookingItem:
+    return AdminBookingItem(
+        id=str(booking.id),
+        booking_code=booking.booking_code,
+        customer_name=booking.customer_name_snapshot or "Guest Player",
+        mobile_number=booking.mobile_snapshot,
+        date=booking.booking_date,
+        start_hour=booking.start_hour,
+        end_hour=booking.end_hour,
+        start_time=pad_hour(booking.start_hour),
+        end_time=pad_hour(booking.end_hour),
+        slot_count=booking.slot_count,
+        status=booking.status,  # type: ignore[arg-type]
+        source=booking.source,  # type: ignore[arg-type]
+        cancellation_reason=booking.cancellation_reason,
+        cancelled_at=booking.cancelled_at,
+        created_at=booking.created_at,
+    )
+
+
+def get_dashboard_summary(db: Session) -> AdminDashboardResponse:
+    today = today_local()
+    availability = get_public_availability(db, today)
+    available_count = sum(1 for s in availability.slots if s.is_selectable)
+
+    todays_bookings = db.scalars(
+        select(Booking)
+        .where(Booking.booking_date == today, Booking.status.in_(["confirmed", "completed"]))
+        .order_by(Booking.start_hour.asc())
+    ).all()
+
+    upcoming_bookings = db.scalars(
+        select(Booking).where(Booking.booking_date > today, Booking.status == "confirmed")
+    ).all()
+
+    cancelled_today = db.scalars(
+        select(Booking).where(Booking.booking_date == today, Booking.status == "cancelled")
+    ).all()
+
+    blocked_today = db.scalars(
+        select(BlockedSlot).where(BlockedSlot.slot_date == today, BlockedSlot.is_active.is_(True))
+    ).all()
+
+    logs = db.scalars(
+        select(AuditLog).order_by(AuditLog.created_at.desc()).limit(10)
+    ).all()
+
+    return AdminDashboardResponse(
+        date=today,
+        todays_bookings_count=len(todays_bookings),
+        upcoming_bookings_count=len(upcoming_bookings),
+        available_slots_count=available_count,
+        blocked_slots_count=len(blocked_today),
+        cancelled_today_count=len(cancelled_today),
+        todays_schedule=[to_admin_booking_item(b) for b in todays_bookings],
+        recent_activity=[
+            AdminActivityResponse(
+                id=str(log.id),
+                action=log.action,
+                entity_type=log.entity_type,
+                entity_id=log.entity_id,
+                metadata=log.metadata_json,
+                created_at=log.created_at,
+            )
+            for log in logs
+        ],
+    )
+
+
+def list_admin_bookings(
+    db: Session,
+    *,
+    search: str | None = None,
+    target_date: date | None = None,
+    status_filter: str | None = None,
+    source_filter: str | None = None,
+) -> list[AdminBookingItem]:
+    stmt = select(Booking).order_by(Booking.booking_date.desc(), Booking.start_hour.asc())
+
+    if target_date is not None:
+        stmt = stmt.where(Booking.booking_date == target_date)
+    if status_filter and status_filter != "all":
+        stmt = stmt.where(Booking.status == status_filter)
+    if source_filter and source_filter != "all":
+        stmt = stmt.where(Booking.source == source_filter)
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Booking.booking_code.ilike(pattern),
+                Booking.mobile_snapshot.ilike(pattern),
+                Booking.customer_name_snapshot.ilike(pattern),
+            )
+        )
+
+    rows = db.scalars(stmt).all()
+    return [to_admin_booking_item(row) for row in rows]
+
+
+def _find_booking(db: Session, booking_id_or_code: str) -> Booking:
+    booking: Booking | None = None
+    try:
+        uid = uuid.UUID(booking_id_or_code)
+        booking = db.scalar(
+            select(Booking).options(selectinload(Booking.slots)).where(Booking.id == uid)
+        )
+    except ValueError:
+        booking = db.scalar(
+            select(Booking)
+            .options(selectinload(Booking.slots))
+            .where(Booking.booking_code == booking_id_or_code.strip().upper())
+        )
+
+    if booking is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"detail": "Booking not found.", "code": "BOOKING_NOT_FOUND"},
+        )
+    return booking
+
+
+def get_admin_booking_detail(db: Session, booking_id_or_code: str) -> AdminBookingItem:
+    return to_admin_booking_item(_find_booking(db, booking_id_or_code))
+
+
+def update_admin_booking_status(
+    db: Session,
+    booking_id_or_code: str,
+    new_status: str,
+    reason: str | None,
+    *,
+    admin_id: uuid.UUID,
+) -> AdminBookingItem:
+    booking = _find_booking(db, booking_id_or_code)
+    prev_status = booking.status
+
+    if prev_status == "cancelled" and new_status != "cancelled":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "detail": "Cancelled bookings remain archived and cannot be reactivated directly.",
+                "code": "INVALID_STATUS_TRANSITION",
+            },
+        )
+
+    booking.status = new_status
+    if new_status in {"cancelled", "expired"}:
+        if new_status == "cancelled":
+            booking.cancelled_at = now_utc()
+            booking.cancellation_reason = (
+                reason.strip() if reason and reason.strip() else "Cancelled by admin"
+            )
+        for slot in booking.slots:
+            slot.is_active = False
+
+    record_audit_log(
+        db,
+        actor_type="admin",
+        actor_id=str(admin_id),
+        action="booking_status_update",
+        entity_type="booking",
+        entity_id=booking.booking_code,
+        metadata={"from": prev_status, "to": new_status, "reason": reason},
+    )
+    db.commit()
+    db.refresh(booking)
+    return to_admin_booking_item(booking)
+
+
+def cancel_admin_booking(
+    db: Session,
+    booking_id_or_code: str,
+    reason: str | None,
+    override_cutoff: bool,
+    *,
+    admin_id: uuid.UUID,
+) -> AdminBookingItem:
+    booking = _find_booking(db, booking_id_or_code)
+    if booking.status == "cancelled":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"detail": "Booking is already cancelled.", "code": "ALREADY_CANCELLED"},
+        )
+
+    booking.status = "cancelled"
+    booking.cancelled_at = now_utc()
+    booking.cancellation_reason = (
+        reason.strip() if reason and reason.strip() else "Cancelled by admin"
+    )
+    for slot in booking.slots:
+        slot.is_active = False
+
+    record_audit_log(
+        db,
+        actor_type="admin",
+        actor_id=str(admin_id),
+        action="admin_booking_cancel",
+        entity_type="booking",
+        entity_id=booking.booking_code,
+        metadata={
+            "override_cutoff": override_cutoff,
+            "reason": booking.cancellation_reason,
+        },
+    )
+    db.commit()
+    db.refresh(booking)
+    return to_admin_booking_item(booking)
+
+
+def block_admin_slots(
+    db: Session,
+    target_date: date,
+    hours: list[int],
+    reason: str | None,
+    *,
+    admin_id: uuid.UUID,
+) -> list[int]:
+    sorted_hours = sorted(set(hours))
+    for h in sorted_hours:
+        if h < 0 or h > 23:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"detail": "Invalid slot hour.", "code": "INVALID_HOUR"},
+            )
+
+    acquire_slot_advisory_locks(db, target_date, sorted_hours)
+    release_expired_locks(db)
+
+    # Never silently override a confirmed booking
+    booked_rows = db.execute(
+        select(BookingSlot.hour_of_day, Booking.booking_code)
+        .join(Booking, Booking.id == BookingSlot.booking_id)
+        .where(
+            BookingSlot.slot_date == target_date,
+            BookingSlot.hour_of_day.in_(sorted_hours),
+            BookingSlot.is_active.is_(True),
+        )
+    ).all()
+    if booked_rows:
+        hr, code = booked_rows[0]
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "detail": f"Conflict on {format_hour_range(hr, hr + 1)}: slot holds confirmed booking {code}. Cancel the booking explicitly before blocking.",
+                "code": "BOOKED_SLOT_CONFLICT",
+            },
+        )
+
+    locked_hours = db.scalars(
+        select(SlotLock.hour_of_day).where(
+            SlotLock.slot_date == target_date,
+            SlotLock.hour_of_day.in_(sorted_hours),
+            SlotLock.released_at.is_(None),
+        )
+    ).all()
+    if locked_hours:
+        hr = locked_hours[0]
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "detail": f"Conflict on {format_hour_range(hr, hr + 1)}: slot is temporarily locked during guest checkout.",
+                "code": "LOCKED_SLOT_CONFLICT",
+            },
+        )
+
+    existing_blocked = set(
+        db.scalars(
+            select(BlockedSlot.hour_of_day).where(
+                BlockedSlot.slot_date == target_date,
+                BlockedSlot.hour_of_day.in_(sorted_hours),
+                BlockedSlot.is_active.is_(True),
+            )
+        ).all()
+    )
+
+    newly_blocked: list[int] = []
+    for hr in sorted_hours:
+        if hr not in existing_blocked:
+            db.add(
+                BlockedSlot(
+                    slot_date=target_date,
+                    hour_of_day=hr,
+                    reason=reason.strip() if reason and reason.strip() else "Admin blocked",
+                    is_active=True,
+                    blocked_by_admin_id=admin_id,
+                )
+            )
+            newly_blocked.append(hr)
+
+    if newly_blocked:
+        record_audit_log(
+            db,
+            actor_type="admin",
+            actor_id=str(admin_id),
+            action="slot_block",
+            entity_type="blocked_slot",
+            entity_id=target_date.isoformat(),
+            metadata={"hours": newly_blocked, "reason": reason},
+        )
+    db.commit()
+    return newly_blocked
+
+
+def unblock_admin_slots(
+    db: Session,
+    target_date: date,
+    hours: list[int],
+    *,
+    admin_id: uuid.UUID,
+) -> list[int]:
+    sorted_hours = sorted(set(hours))
+    rows = db.scalars(
+        select(BlockedSlot).where(
+            BlockedSlot.slot_date == target_date,
+            BlockedSlot.hour_of_day.in_(sorted_hours),
+            BlockedSlot.is_active.is_(True),
+        )
+    ).all()
+
+    unblocked: list[int] = []
+    for row in rows:
+        row.is_active = False
+        unblocked.append(row.hour_of_day)
+
+    if unblocked:
+        record_audit_log(
+            db,
+            actor_type="admin",
+            actor_id=str(admin_id),
+            action="slot_unblock",
+            entity_type="blocked_slot",
+            entity_id=target_date.isoformat(),
+            metadata={"hours": sorted(unblocked)},
+        )
+    db.commit()
+    return sorted(unblocked)
+
+
+def _csv_safe(val: object) -> str:
+    s = str(val)
+    if s and s[0] in ("=", "+", "-", "@"):
+        return f"'{s}"
+    return s
+
+
+def export_bookings_csv(records: list[AdminBookingItem]) -> str:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "Booking ID",
+            "Customer Name",
+            "Mobile Number",
+            "Date",
+            "Start Time",
+            "End Time",
+            "Duration (Hours)",
+            "Status",
+            "Source",
+        ]
+    )
+    for r in records:
+        writer.writerow(
+            [
+                _csv_safe(r.booking_code),
+                _csv_safe(r.customer_name),
+                _csv_safe(r.mobile_number),
+                r.date.isoformat(),
+                r.start_time,
+                r.end_time,
+                r.slot_count,
+                r.status,
+                "Admin/Manual" if r.source == "admin_manual" else "Customer",
+            ]
+        )
+    return buf.getvalue()

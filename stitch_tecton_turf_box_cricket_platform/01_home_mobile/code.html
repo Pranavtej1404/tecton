@@ -1,0 +1,233 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tecton Turf — Mobile Home</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turf-sage': '#87947A',
+        'on-turf-sage': '#1A1E18',
+        'deep-pitch': '#465442',
+        'on-deep-pitch': '#EAE5D8',
+        'moss-grey': '#A6AD9A',
+        'on-moss-grey': '#1D211B',
+        'warm-beige': '#EAE5D8',
+        'on-warm-beige': '#292D27',
+        'boundary-sand': '#C9BEA8',
+        'on-boundary-sand': '#292D27',
+        'cricket-red': '#B84438',
+        'on-cricket-red': '#F5F2EB',
+        'ink': '#292D27',
+        'on-ink': '#EAE5D8',
+        'muted-beige': '#E3DDCE',
+        'on-muted-beige': '#292D27',
+        'input-beige': '#DDD7C9',
+        'on-input-beige': '#292D27',
+        'warm-off-white': '#F5F2EB',
+        'secondary-ink': '#4A5047',
+        'pitch-ochre': '#B38A40',
+        'on-pitch-ochre': '#1A1E18',
+        'slate-moss': '#5B6456',
+        'on-slate-moss': '#EAE5D8',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '52px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'ball-roll': '900ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ball-roll': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ball-roll': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .turf-texture { background-image: repeating-linear-gradient(90deg, rgba(70,84,66,0.06) 0px, rgba(70,84,66,0.06) 2px, transparent 2px, transparent 10px); }
+  </style>
+</head>
+<body class="bg-turf-sage text-on-turf-sage font-body min-h-[884px] flex flex-col turf-texture" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- MOBILE HEADER -->
+  <header class="bg-deep-pitch text-on-deep-pitch border-b border-boundary-sand sticky top-0 z-40">
+    <div class="px-4 h-16 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5">
+        <svg class="w-7 h-7 shrink-0" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="33" height="33" rx="3" stroke="#C9BEA8" stroke-width="1.5"></rect>
+          <line x1="12" y1="9" x2="12" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="18" y1="9" x2="18" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="24" y1="9" x2="24" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <circle cx="27" cy="24" r="4" fill="#B84438" stroke="#EAE5D8" stroke-width="0.75"></circle>
+        </svg>
+        <span class="font-headline text-headline-sm uppercase tracking-widest text-on-deep-pitch">Tecton Turf</span>
+      </a>
+      <button type="button" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).showModal()" aria-label="Open navigation menu" class="inline-flex items-center justify-center w-11 h-11 rounded-sm bg-deep-pitch text-on-deep-pitch border border-boundary-sand">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MOBILE NAV DRAWER -->
+  <dialog id="mobile-nav-drawer" data-component-id="modal-drawer" data-component-type="modal" data-component-variant="drawer" aria-labelledby="mobile-nav-title" class="bg-deep-pitch text-on-deep-pitch border-r border-boundary-sand p-0 max-w-xs w-full min-h-[884px] m-0" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="flex items-center justify-between px-5 py-4 border-b border-boundary-sand">
+      <h2 id="mobile-nav-title" data-design-text-token="headline-sm" class="font-headline text-headline-sm uppercase">Tecton Turf</h2>
+      <button type="button" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).close()" aria-label="Close navigation menu" class="inline-flex items-center justify-center w-11 h-11 rounded-sm bg-deep-pitch text-on-deep-pitch border border-boundary-sand">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <nav class="p-5 flex flex-col gap-2" aria-label="Mobile Navigation">
+      <a href="/" class="flex items-center gap-2.5 min-h-[44px] px-3 py-2.5 rounded-sm bg-ink/40 font-label text-label-lg uppercase text-on-deep-pitch">
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#B84438"></circle><path d="M8 6C11 10 11 14 8 18" stroke="#EAE5D8" stroke-width="1.5" fill="none"></path></svg>
+        <span>Home</span>
+      </a>
+      <a href="/turf" class="flex items-center min-h-[44px] px-3 py-2.5 font-label text-label-lg uppercase text-on-deep-pitch">The Turf</a>
+      <a href="/book" class="flex items-center min-h-[44px] px-3 py-2.5 font-label text-label-lg uppercase text-on-deep-pitch">Book a Slot</a>
+      <a href="/manage-booking" class="flex items-center min-h-[44px] px-3 py-2.5 font-label text-label-lg uppercase text-on-deep-pitch">Manage Booking</a>
+      <a href="/book" class="mt-4 inline-flex items-center justify-center min-h-[44px] px-5 py-3 bg-cricket-red text-on-cricket-red rounded-sm font-label text-label-lg uppercase tracking-wider">Book a Slot</a>
+    </nav>
+  </dialog>
+
+  <main class="flex-1">
+    <!-- MOBILE HERO -->
+    <section class="px-4 pt-6 pb-10 relative">
+      <div class="flex flex-col gap-4">
+        <div class="flex items-center gap-2">
+          <span class="h-px w-6 bg-boundary-sand"></span>
+          <span class="font-label text-label-sm uppercase tracking-widest text-on-turf-sage">Box Cricket Club</span>
+        </div>
+        <h1 class="font-display text-display-xl-mobile uppercase text-on-turf-sage">Your Game.<br>Your Ground.</h1>
+        <p class="font-body text-body-md text-on-turf-sage text-pretty">
+          Enclosed artificial turf, overhead floodlights, and fixed one-hour match slots. Book as a guest with your mobile number.
+        </p>
+
+        <div class="relative border border-boundary-sand p-2 bg-moss-grey rounded-md mt-2">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB-IBO3-qdI_Xs9-ijY7qi0Q5Tanmk1PFxAsHzRuHOyrH3d4xtgqKdoTxiJYuo1EOr3rIzuXMxsUpi2PjdVaeEeZFhkp_FQ_6H7dlPMDRbp-aRyxYNO9hQC3V9sOu-zE0QwI2WNgBlQ11dLwh0xJjRTfj6j1qcSgrPhNe03BB64lMFE3EUoZX04izx4p6Bvoi4pFZoDxfzwJka-BsetH0UbUweC67z3T1BNMeciHmEw-Y537jQySSgpjxA" alt="Tecton Turf box cricket pitch at dusk" class="w-full h-56 object-cover rounded-sm">
+          <div class="mt-2 bg-deep-pitch text-on-deep-pitch px-3 py-2 rounded-sm flex items-center justify-between">
+            <span class="font-headline text-headline-sm uppercase">Floodlit Box Pitch</span>
+            <span class="font-mono text-mono-sm text-on-deep-pitch">60 MIN</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3 pt-2">
+          <a href="/book" class="inline-flex items-center justify-center min-h-[44px] w-full px-6 py-3 bg-cricket-red text-on-cricket-red rounded-sm font-label text-label-lg uppercase tracking-wider">Book a Slot</a>
+          <a href="/turf" class="inline-flex items-center justify-center min-h-[44px] w-full px-6 py-3 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-lg uppercase tracking-wider">Explore the Turf</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FACILITIES PREVIEW -->
+    <section class="bg-warm-beige text-on-warm-beige border-y border-boundary-sand px-4 py-10">
+      <h2 class="font-headline text-headline-lg-mobile uppercase mb-5">Turf Facilities</h2>
+      <div class="flex flex-col gap-4">
+        <article class="bg-muted-beige border border-boundary-sand rounded-md overflow-hidden">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQCBg_tI82BX_zVIWPEeNkxT2DsMlpP-BJo4r6NYViyQLH-qYCGYDa7kePAXp4BGXBDE68GSzc5EXf5ZKiGG7SBR4mwOICERNT6BSfnPKnI59nFbhY8ZHLARIEzko_eRbU97u1s9_Knif8A4awci15c5LUa3jLBblBJdEb3uUWEiJW4r31e7BJ-066dAEmQ1r828qyMncjdFovM6z3wHCudwk06Zm58NxwBAKTldWRHeB62_TZcKeAYImNdbtUnAs" alt="Overhead floodlights" class="w-full h-40 object-cover border-b border-boundary-sand">
+          <div class="p-4">
+            <h3 class="font-headline text-headline-sm uppercase">High-Mast Floodlights</h3>
+            <p class="font-body text-body-sm text-secondary-ink mt-1">Glare-free illumination for evening and night matches.</p>
+          </div>
+        </article>
+        <article class="bg-muted-beige border border-boundary-sand rounded-md overflow-hidden">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBi2brUflLZnGdGotBhC2fPP5SAQusWVohb3LDsxFBbBijgz6hfSIHQm7QhLs8p9ZR9ms9Vo3B3yKzQE5loGkKW5Ev2og9iDmd4OT8ekqhJslWQOKMfZ_lycCQd1lP715UX8v6HuNUF0F04U9V7wk7SRFyW44hJUUVAuwW_PciLxSEJ5wDZS9OeMzJBQA5AxQDpvjJ4zhNPi7wfberLGSisaviRkS1ccFvjILIuHbd-FjGaOy2-hBTvWIM" alt="Enclosed cricket nets" class="w-full h-40 object-cover border-b border-boundary-sand">
+          <div class="p-4">
+            <h3 class="font-headline text-headline-sm uppercase">True-Bounce Surface</h3>
+            <p class="font-body text-body-sm text-secondary-ink mt-1">Dense monofilament turf with taut perimeter netting.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- LOCATION & FINAL CTA -->
+    <section class="px-4 py-10 flex flex-col gap-6">
+      <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-5 flex flex-col gap-3">
+        <h3 class="font-headline text-headline-md uppercase">Location Preview</h3>
+        <p class="font-body text-body-sm text-on-warm-beige">[Venue Address Placeholder — Configure in Admin Settings]</p>
+        <a href="/turf#location" class="font-label text-label-md uppercase underline underline-offset-4 text-on-warm-beige">View Map &amp; Contact</a>
+      </div>
+
+      <div class="bg-deep-pitch text-on-deep-pitch border border-boundary-sand rounded-md p-6 text-center flex flex-col gap-4">
+        <h2 class="font-headline text-headline-lg-mobile uppercase">Ready For The First Ball?</h2>
+        <a href="/book" class="inline-flex items-center justify-center min-h-[44px] w-full px-6 py-3 bg-cricket-red text-on-cricket-red rounded-sm font-label text-label-lg uppercase tracking-wider">Book a Slot Now</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-deep-pitch text-on-deep-pitch border-t border-boundary-sand px-4 py-8">
+    <div class="flex flex-col gap-4">
+      <span class="font-headline text-headline-sm uppercase tracking-widest">Tecton Turf</span>
+      <div class="grid grid-cols-2 gap-3 text-label-md font-label uppercase text-on-deep-pitch">
+        <a href="/" class="py-1">Home</a>
+        <a href="/turf" class="py-1">The Turf</a>
+        <a href="/book" class="py-1">Book a Slot</a>
+        <a href="/manage-booking" class="py-1">Manage Booking</a>
+      </div>
+      <div class="pt-4 border-t border-boundary-sand/30 flex items-center justify-between text-body-sm text-on-deep-pitch">
+        <span>© 2026 Tecton Turf</span>
+        <a href="/admin/login" class="font-label text-label-sm uppercase underline">Admin Login</a>
+      </div>
+    </div>
+  </footer>
+
+
+
+</body></html>

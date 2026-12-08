@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Management — Tecton Turf Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turf-sage': '#87947A',
+        'on-turf-sage': '#1A1E18',
+        'deep-pitch': '#465442',
+        'on-deep-pitch': '#EAE5D8',
+        'moss-grey': '#A6AD9A',
+        'on-moss-grey': '#1D211B',
+        'warm-beige': '#EAE5D8',
+        'on-warm-beige': '#292D27',
+        'boundary-sand': '#C9BEA8',
+        'on-boundary-sand': '#292D27',
+        'cricket-red': '#B84438',
+        'on-cricket-red': '#F5F2EB',
+        'ink': '#292D27',
+        'on-ink': '#EAE5D8',
+        'muted-beige': '#E3DDCE',
+        'on-muted-beige': '#292D27',
+        'input-beige': '#DDD7C9',
+        'on-input-beige': '#292D27',
+        'warm-off-white': '#F5F2EB',
+        'secondary-ink': '#4A5047',
+        'pitch-ochre': '#B38A40',
+        'on-pitch-ochre': '#1A1E18',
+        'slate-moss': '#5B6456',
+        'on-slate-moss': '#EAE5D8',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '52px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'ball-roll': '900ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ball-roll': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ball-roll': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-turf-sage text-on-turf-sage font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- ADMIN SIDEBAR -->
+  <aside class="w-64 shrink-0 bg-deep-pitch text-on-deep-pitch border-r border-boundary-sand min-h-[1024px] flex flex-col justify-between p-6" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-8">
+      <div class="border-b border-boundary-sand/40 pb-5">
+        <span class="font-headline text-headline-md uppercase tracking-widest text-on-deep-pitch block">Tecton Turf</span>
+        <span class="font-label text-label-sm uppercase tracking-widest text-on-deep-pitch">Club Operations</span>
+      </div>
+      <nav class="flex flex-col gap-2">
+        <a href="/admin/dashboard" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch hover:text-on-deep-pitch">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Overview</span>
+        </a>
+        <a href="/admin/bookings" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 bg-ink/40 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch">
+          <span class="w-2.5 h-2.5 rounded-full bg-cricket-red shrink-0"></span><span>Bookings</span>
+        </a>
+        <a href="/admin/calendar" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch hover:text-on-deep-pitch">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span><span>Slot Calendar</span>
+        </a>
+        <a href="/admin/settings" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch hover:text-on-deep-pitch">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span><span>Settings</span>
+        </a>
+      </nav>
+    </div>
+    <a href="/admin/login" class="flex items-center gap-2.5 min-h-[44px] px-3.5 py-2.5 border border-boundary-sand/40 rounded-sm font-label text-label-md uppercase text-on-deep-pitch">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span><span>Logout</span>
+    </a>
+  </aside>
+
+  <main class="flex-1 p-8 flex flex-col gap-6 max-w-[1180px]">
+    <!-- HEADER + TOP ACTIONS -->
+    <header class="flex items-end justify-between border-b border-boundary-sand pb-5">
+      <div>
+        <span class="font-label text-label-md uppercase tracking-widest text-on-turf-sage">Records &amp; Manual Entry</span>
+        <h1 class="font-display text-display-lg uppercase text-on-turf-sage mt-1">Booking Management.</h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="document.getElementById(&#39;csv-toast&#39;).classList.remove(&#39;hidden&#39;)" class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-lg uppercase">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span><span>Export CSV</span>
+        </button>
+        <button type="button" onclick="document.getElementById(&#39;manual-modal&#39;).showModal()" class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-cricket-red text-on-cricket-red rounded-sm font-label text-label-lg uppercase">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span><span>Create Manual Booking</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="csv-toast" class="hidden bg-deep-pitch text-on-deep-pitch px-4 py-3 rounded-sm flex items-center justify-between">
+      <span class="font-body text-body-sm">Exported 5 filtered booking records to CSV format.</span>
+      <button type="button" onclick="this.parentElement.classList.add(&#39;hidden&#39;)" class="font-label text-label-sm uppercase underline">Dismiss</button>
+    </div>
+
+    <!-- SEARCH & FILTERS -->
+    <section class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-4 grid grid-cols-12 gap-4 items-end">
+      <label class="col-span-4 flex flex-col gap-1">
+        <span class="font-label text-label-sm uppercase text-secondary-ink">Search ID or Mobile</span>
+        <input type="search" placeholder="TT-2026-0842 or 9820..." class="min-h-[44px] px-3 py-2 bg-input-beige border border-boundary-sand rounded-sm font-mono text-mono-sm">
+      </label>
+      <label class="col-span-3 flex flex-col gap-1">
+        <span class="font-label text-label-sm uppercase text-secondary-ink">Date</span>
+        <input type="date" value="2026-12-08" class="min-h-[44px] px-3 py-2 bg-input-beige border border-boundary-sand rounded-sm font-mono text-mono-sm">
+      </label>
+      <label class="col-span-3 flex flex-col gap-1">
+        <span class="font-label text-label-sm uppercase text-secondary-ink">Status</span>
+        <select class="min-h-[44px] px-3 py-2 bg-input-beige border border-boundary-sand rounded-sm font-body text-body-sm">
+          <option>All Statuses</option>
+          <option>Confirmed</option>
+          <option>Cancelled</option>
+          <option>Completed</option>
+          <option>Expired</option>
+          <option>No-show</option>
+        </select>
+      </label>
+      <label class="col-span-2 flex flex-col gap-1">
+        <span class="font-label text-label-sm uppercase text-secondary-ink">Source</span>
+        <select class="min-h-[44px] px-3 py-2 bg-input-beige border border-boundary-sand rounded-sm font-body text-body-sm">
+          <option>All</option>
+          <option>Online</option>
+          <option>Manual</option>
+        </select>
+      </label>
+    </section>
+
+    <!-- BOOKING TABLE -->
+    <section class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-muted-beige border-b border-boundary-sand">
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Booking ID</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Customer</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Mobile</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Date</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Time</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Duration</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Status</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Source</th>
+            <th class="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-boundary-sand text-body-sm">
+          <tr>
+            <td class="px-4 py-3 font-mono font-medium">TT-2026-0842</td>
+            <td class="px-4 py-3">Rohan Kulkarni</td>
+            <td class="px-4 py-3 font-mono">+91 98201 44821</td>
+            <td class="px-4 py-3 font-mono">08 Dec</td>
+            <td class="px-4 py-3 font-mono">18:00–20:00</td>
+            <td class="px-4 py-3 font-mono">2 Hrs</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-sm uppercase">Confirmed</span></td>
+            <td class="px-4 py-3 font-label text-label-sm uppercase">Online</td>
+            <td class="px-4 py-3"><button type="button" onclick="document.getElementById(&#39;detail-modal&#39;).showModal()" class="underline font-label text-label-sm uppercase text-deep-pitch">View</button></td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-mono font-medium">TT-2026-0840</td>
+            <td class="px-4 py-3">Siddharth Nair</td>
+            <td class="px-4 py-3 font-mono">+91 98192 33014</td>
+            <td class="px-4 py-3 font-mono">08 Dec</td>
+            <td class="px-4 py-3 font-mono">16:00–18:00</td>
+            <td class="px-4 py-3 font-mono">2 Hrs</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-sm uppercase">Confirmed</span></td>
+            <td class="px-4 py-3 font-label text-label-sm uppercase">Manual</td>
+            <td class="px-4 py-3"><button type="button" onclick="document.getElementById(&#39;detail-modal&#39;).showModal()" class="underline font-label text-label-sm uppercase text-deep-pitch">View</button></td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-mono font-medium">TT-2026-0839</td>
+            <td class="px-4 py-3">Vikram Joshi</td>
+            <td class="px-4 py-3 font-mono">+91 97654 11209</td>
+            <td class="px-4 py-3 font-mono">08 Dec</td>
+            <td class="px-4 py-3 font-mono">07:00–08:00</td>
+            <td class="px-4 py-3 font-mono">1 Hr</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 bg-moss-grey text-on-moss-grey rounded-sm font-label text-label-sm uppercase">Completed</span></td>
+            <td class="px-4 py-3 font-label text-label-sm uppercase">Online</td>
+            <td class="px-4 py-3"><button type="button" onclick="document.getElementById(&#39;detail-modal&#39;).showModal()" class="underline font-label text-label-sm uppercase text-deep-pitch">View</button></td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-mono font-medium">TT-2026-0837</td>
+            <td class="px-4 py-3">Guest</td>
+            <td class="px-4 py-3 font-mono">+91 99204 88120</td>
+            <td class="px-4 py-3 font-mono">08 Dec</td>
+            <td class="px-4 py-3 font-mono">20:00–21:00</td>
+            <td class="px-4 py-3 font-mono">1 Hr</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 bg-cricket-red text-on-cricket-red rounded-sm font-label text-label-sm uppercase">Cancelled</span></td>
+            <td class="px-4 py-3 font-label text-label-sm uppercase">Online</td>
+            <td class="px-4 py-3"><button type="button" onclick="document.getElementById(&#39;detail-modal&#39;).showModal()" class="underline font-label text-label-sm uppercase text-deep-pitch">View</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- CREATE MANUAL BOOKING MODAL -->
+  <dialog id="manual-modal" class="bg-warm-beige text-on-warm-beige border-2 border-deep-pitch rounded-md p-0 max-w-lg w-full">
+    <header class="flex items-center justify-between px-6 py-4 bg-muted-beige border-b border-boundary-sand">
+      <h2 class="font-headline text-headline-md uppercase">Create Manual Booking</h2>
+      <button type="button" onclick="document.getElementById(&#39;manual-modal&#39;).close()" aria-label="Close" class="w-9 h-9 inline-flex items-center justify-center border border-boundary-sand rounded-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <div class="p-6 flex flex-col gap-4">
+      <div class="grid grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1"><span class="font-label text-label-sm uppercase">Customer Name</span><input type="text" placeholder="Walk-in / Caller name" class="min-h-[44px] px-3 bg-input-beige border border-boundary-sand rounded-sm"></label>
+        <label class="flex flex-col gap-1"><span class="font-label text-label-sm uppercase">Mobile Number *</span><input type="tel" placeholder="10-digit number" class="min-h-[44px] px-3 bg-input-beige border border-boundary-sand rounded-sm font-mono"></label>
+      </div>
+      <label class="flex flex-col gap-1"><span class="font-label text-label-sm uppercase">Date</span><input type="date" value="2026-12-08" class="min-h-[44px] px-3 bg-input-beige border border-boundary-sand rounded-sm font-mono"></label>
+      <div>
+        <span class="font-label text-label-sm uppercase block mb-2">Select Consecutive 1-Hour Slots</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="min-h-[44px] px-2 bg-cricket-red text-on-cricket-red rounded-sm font-mono text-mono-sm">20:00–21:00</button>
+          <button type="button" class="min-h-[44px] px-2 bg-muted-beige border border-boundary-sand rounded-sm font-mono text-mono-sm">21:00–22:00</button>
+          <button type="button" class="min-h-[44px] px-2 bg-muted-beige border border-boundary-sand rounded-sm font-mono text-mono-sm">22:00–23:00</button>
+        </div>
+      </div>
+    </div>
+    <footer class="flex justify-end gap-3 px-6 py-4 bg-muted-beige border-t border-boundary-sand">
+      <button type="button" onclick="document.getElementById(&#39;manual-modal&#39;).close()" class="min-h-[44px] px-4 bg-warm-beige border border-boundary-sand rounded-sm font-label text-label-md uppercase">Cancel</button>
+      <button type="button" onclick="document.getElementById(&#39;manual-modal&#39;).close()" class="min-h-[44px] px-5 bg-cricket-red text-on-cricket-red rounded-sm font-label text-label-md uppercase">Confirm Manual Booking</button>
+    </footer>
+  </dialog>
+
+  <!-- BOOKING DETAILS MODAL -->
+  <dialog id="detail-modal" class="bg-warm-beige text-on-warm-beige border-2 border-deep-pitch rounded-md p-0 max-w-md w-full">
+    <header class="flex items-center justify-between px-6 py-4 bg-muted-beige border-b border-boundary-sand">
+      <h2 class="font-headline text-headline-md uppercase">Booking Details</h2>
+      <button type="button" onclick="document.getElementById(&#39;detail-modal&#39;).close()" aria-label="Close" class="w-9 h-9 inline-flex items-center justify-center border border-boundary-sand rounded-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <div class="p-6 space-y-2 text-body-sm">
+      <div class="flex justify-between"><span class="text-secondary-ink uppercase font-label text-label-sm">Booking ID</span><span class="font-mono font-bold">TT-2026-0842</span></div>
+      <div class="flex justify-between"><span class="text-secondary-ink uppercase font-label text-label-sm">Source</span><span class="uppercase font-label">Online Guest</span></div>
+      <div class="flex justify-between"><span class="text-secondary-ink uppercase font-label text-label-sm">Window</span><span class="font-mono">18:00 – 20:00 (2 Hrs)</span></div>
+    </div>
+    <footer class="flex justify-end gap-3 px-6 py-4 bg-muted-beige border-t border-boundary-sand">
+      <button type="button" onclick="document.getElementById(&#39;detail-modal&#39;).close()" class="min-h-[44px] px-4 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-md uppercase">Close</button>
+    </footer>
+  </dialog>
+
+
+
+</body></html>

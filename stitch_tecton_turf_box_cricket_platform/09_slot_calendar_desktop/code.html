@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slot Calendar — Tecton Turf Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turf-sage': '#87947A',
+        'on-turf-sage': '#1A1E18',
+        'deep-pitch': '#465442',
+        'on-deep-pitch': '#EAE5D8',
+        'moss-grey': '#A6AD9A',
+        'on-moss-grey': '#1D211B',
+        'warm-beige': '#EAE5D8',
+        'on-warm-beige': '#292D27',
+        'boundary-sand': '#C9BEA8',
+        'on-boundary-sand': '#292D27',
+        'cricket-red': '#B84438',
+        'on-cricket-red': '#F5F2EB',
+        'ink': '#292D27',
+        'on-ink': '#EAE5D8',
+        'muted-beige': '#E3DDCE',
+        'on-muted-beige': '#292D27',
+        'input-beige': '#DDD7C9',
+        'on-input-beige': '#292D27',
+        'warm-off-white': '#F5F2EB',
+        'secondary-ink': '#4A5047',
+        'pitch-ochre': '#B38A40',
+        'on-pitch-ochre': '#1A1E18',
+        'slate-moss': '#5B6456',
+        'on-slate-moss': '#EAE5D8',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '52px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'ball-roll': '900ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ball-roll': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ball-roll': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-turf-sage text-on-turf-sage font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- ADMIN SIDEBAR -->
+  <aside class="w-64 shrink-0 bg-deep-pitch text-on-deep-pitch border-r border-boundary-sand min-h-[1024px] flex flex-col justify-between p-6" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-8">
+      <div class="border-b border-boundary-sand/40 pb-5">
+        <span class="font-headline text-headline-md uppercase tracking-widest text-on-deep-pitch block">Tecton Turf</span>
+        <span class="font-label text-label-sm uppercase tracking-widest text-on-deep-pitch">Club Operations</span>
+      </div>
+      <nav class="flex flex-col gap-2">
+        <a href="/admin/dashboard" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch hover:text-on-deep-pitch">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Overview</span>
+        </a>
+        <a href="/admin/bookings" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch hover:text-on-deep-pitch">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span><span>Bookings</span>
+        </a>
+        <a href="/admin/calendar" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 bg-ink/40 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch">
+          <span class="w-2.5 h-2.5 rounded-full bg-cricket-red shrink-0"></span><span>Slot Calendar</span>
+        </a>
+        <a href="/admin/settings" class="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 rounded-sm font-label text-label-lg uppercase text-on-deep-pitch hover:text-on-deep-pitch">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span><span>Settings</span>
+        </a>
+      </nav>
+    </div>
+    <a href="/admin/login" class="flex items-center gap-2.5 min-h-[44px] px-3.5 py-2.5 border border-boundary-sand/40 rounded-sm font-label text-label-md uppercase text-on-deep-pitch">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span><span>Logout</span>
+    </a>
+  </aside>
+
+  <main class="flex-1 p-8 flex flex-col gap-6 max-w-[1180px]">
+    <header class="flex items-end justify-between border-b border-boundary-sand pb-5">
+      <div>
+        <span class="font-label text-label-md uppercase tracking-widest text-on-turf-sage">Visual Availability Grid</span>
+        <h1 class="font-display text-display-lg uppercase text-on-turf-sage mt-1">Slot Calendar.</h1>
+      </div>
+      <div class="flex items-center gap-4">
+        <input type="date" value="2026-12-08" class="min-h-[44px] px-3.5 py-2 bg-input-beige text-on-input-beige border border-boundary-sand rounded-sm font-mono text-mono-md">
+        <button id="block-btn" type="button" onclick="blockSelected()" class="min-h-[44px] px-5 py-2.5 bg-cricket-red text-on-cricket-red rounded-sm font-label text-label-md uppercase">Block Selected</button>
+        <button id="unblock-btn" type="button" onclick="unblockSelected()" class="min-h-[44px] px-5 py-2.5 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-md uppercase">Unblock Selected</button>
+      </div>
+    </header>
+
+    <!-- Status Legend -->
+    <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-5">
+        <span class="flex items-center gap-2 font-label text-label-sm uppercase"><span class="w-3.5 h-3.5 bg-muted-beige border border-deep-pitch"></span>Available</span>
+        <span class="flex items-center gap-2 font-label text-label-sm uppercase"><span class="w-3.5 h-3.5 bg-deep-pitch"></span>Confirmed</span>
+        <span class="flex items-center gap-2 font-label text-label-sm uppercase"><span class="w-3.5 h-3.5 bg-pitch-ochre"></span>Temp Locked</span>
+        <span class="flex items-center gap-2 font-label text-label-sm uppercase"><span class="w-3.5 h-3.5 bg-slate-moss"></span>Admin Blocked</span>
+        <span class="flex items-center gap-2 font-label text-label-sm uppercase"><span class="w-3.5 h-3.5 border-2 border-cricket-red"></span>Cancelled / Released</span>
+      </div>
+      <span class="font-body text-body-sm text-secondary-ink">Confirmed bookings cannot be silently overwritten.</span>
+    </div>
+
+    <!-- Chronological Pitch-Inspired Slot Grid -->
+    <section class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md divide-y divide-boundary-sand">
+      <div class="grid grid-cols-12 items-center px-6 py-3.5 bg-muted-beige font-label text-label-sm uppercase text-secondary-ink">
+        <div class="col-span-3">1-Hour Window</div>
+        <div class="col-span-3">State</div>
+        <div class="col-span-4">Booking / Note</div>
+        <div class="col-span-2 text-right">Action</div>
+      </div>
+
+      <div class="grid grid-cols-12 items-center px-6 py-4">
+        <div class="col-span-3 font-mono text-mono-md">06:00 – 07:00</div>
+        <div class="col-span-3"><span class="px-2.5 py-1 bg-muted-beige border border-deep-pitch rounded-sm font-label text-label-sm uppercase">Available</span></div>
+        <div class="col-span-4 text-body-sm text-secondary-ink">Open for online or manual booking</div>
+        <div class="col-span-2 text-right"><label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" class="rounded-sm border-boundary-sand text-cricket-red"><span class="font-label text-label-sm uppercase">Select</span></label></div>
+      </div>
+
+      <div class="grid grid-cols-12 items-center px-6 py-4 bg-muted-beige/40">
+        <div class="col-span-3 font-mono text-mono-md">07:00 – 08:00</div>
+        <div class="col-span-3"><span class="px-2.5 py-1 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-sm uppercase">Confirmed</span></div>
+        <div class="col-span-4 font-mono text-mono-sm">TT-2026-0839 · Vikram Joshi</div>
+        <div class="col-span-2 text-right"><a href="/admin/bookings" class="font-label text-label-sm uppercase underline text-deep-pitch">View Details</a></div>
+      </div>
+
+      <div class="grid grid-cols-12 items-center px-6 py-4">
+        <div class="col-span-3 font-mono text-mono-md">10:00 – 11:00</div>
+        <div class="col-span-3"><span class="px-2.5 py-1 bg-slate-moss text-on-slate-moss rounded-sm font-label text-label-sm uppercase">Admin Blocked</span></div>
+        <div class="col-span-4 text-body-sm text-secondary-ink">Turf brushing &amp; crease repainting</div>
+        <div class="col-span-2 text-right"><label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked class="rounded-sm border-boundary-sand text-deep-pitch"><span class="font-label text-label-sm uppercase">Select</span></label></div>
+      </div>
+
+      <div class="grid grid-cols-12 items-center px-6 py-4">
+        <div class="col-span-3 font-mono text-mono-md">14:00 – 15:00</div>
+        <div class="col-span-3"><span class="px-2.5 py-1 bg-pitch-ochre text-on-pitch-ochre rounded-sm font-label text-label-sm uppercase">Temp Locked</span></div>
+        <div class="col-span-4 text-body-sm text-secondary-ink">Guest checkout in progress (03:42)</div>
+        <div class="col-span-2 text-right font-label text-label-sm uppercase text-secondary-ink">Locked</div>
+      </div>
+
+      <div class="grid grid-cols-12 items-center px-6 py-4 bg-muted-beige/40">
+        <div class="col-span-3 font-mono text-mono-md">18:00 – 20:00</div>
+        <div class="col-span-3"><span class="px-2.5 py-1 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-sm uppercase">Confirmed</span></div>
+        <div class="col-span-4 font-mono text-mono-sm">TT-2026-0842 · Rohan Kulkarni (2 Hrs)</div>
+        <div class="col-span-2 text-right"><a href="/admin/bookings" class="font-label text-label-sm uppercase underline text-deep-pitch">View Details</a></div>
+      </div>
+
+      <div class="grid grid-cols-12 items-center px-6 py-4">
+        <div class="col-span-3 font-mono text-mono-md">20:00 – 21:00</div>
+        <div class="col-span-3"><span class="px-2.5 py-1 border-2 border-cricket-red text-ink rounded-sm font-label text-label-sm uppercase">Cancelled → Open</span></div>
+        <div class="col-span-4 text-body-sm text-secondary-ink">TT-2026-0837 cancelled; available again</div>
+        <div class="col-span-2 text-right"><label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" class="rounded-sm border-boundary-sand text-cricket-red"><span class="font-label text-label-sm uppercase">Select</span></label></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function blockSelected() { alert('Selected available slots have been marked Admin Blocked.'); }
+    function unblockSelected() { alert('Selected blocked slots have been restored to Available.'); }
+  </script>
+
+
+</body></html>

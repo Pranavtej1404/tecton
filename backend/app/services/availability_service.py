@@ -1,0 +1,385 @@
+import secrets
+import uuid
+from datetime import date, datetime, timedelta
+
+from fastapi import HTTPException, status
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models.app_settings import AppSettings
+from app.models.blocked_slot import BlockedSlot
+from app.models.booking import Booking
+from app.models.booking_slot import BookingSlot
+from app.models.slot_lock import SlotLock
+from app.schemas.admin import AdminCalendarResponse, AdminCalendarSlotItem
+from app.schemas.public import AvailabilityResponse, LockResponse, PublicSlotItem
+from app.services.settings_service import get_or_create_app_settings
+from app.utils.booking_helpers import acquire_slot_advisory_locks, validate_contiguous_hours
+from app.utils.time import (
+    ensure_utc,
+    format_hour_range,
+    is_slot_in_past,
+    now_local,
+    now_utc,
+    parse_hhmm_hour,
+    weekday_key_for_date,
+)
+
+
+def release_expired_locks(db: Session, current_utc: datetime | None = None) -> None:
+    """Mark any expired active locks as released so slots become available again."""
+    ref = current_utc or now_utc()
+    db.execute(
+        update(SlotLock)
+        .where(SlotLock.released_at.is_(None), SlotLock.expires_at <= ref)
+        .values(released_at=ref)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def _operating_hours_range(cfg: AppSettings) -> tuple[int, int]:
+    return parse_hhmm_hour(cfg.opening_time), parse_hhmm_hour(cfg.closing_time)
+
+
+def _validate_slots_within_schedule(
+    cfg: AppSettings,
+    target_date: date,
+    hours: list[int],
+) -> None:
+    day_key = weekday_key_for_date(target_date)
+    if day_key not in cfg.operating_days:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"detail": f"Turf is closed on {day_key.upper()}.", "code": "CLOSED_DAY"},
+        )
+
+    open_h, close_h = _operating_hours_range(cfg)
+    ref_local = now_local()
+    for hour in hours:
+        if hour < open_h or hour >= close_h:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "detail": f"Slot {hour:02d}:00 is outside operating hours ({cfg.opening_time}–{cfg.closing_time}).",
+                    "code": "OUTSIDE_OPERATING_HOURS",
+                },
+            )
+        if is_slot_in_past(target_date, hour, ref_local):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "detail": f"Cannot reserve past slot {format_hour_range(hour, hour + 1)}.",
+                    "code": "PAST_SLOT",
+                },
+            )
+
+
+def get_public_availability(db: Session, target_date: date) -> AvailabilityResponse:
+    cfg = get_or_create_app_settings(db)
+    release_expired_locks(db)
+    db.commit()
+
+    open_h, close_h = _operating_hours_range(cfg)
+    day_key = weekday_key_for_date(target_date)
+    is_open = day_key in cfg.operating_days
+    ref_local = now_local()
+
+    active_booked_hours = set(
+        db.scalars(
+            select(BookingSlot.hour_of_day).where(
+                BookingSlot.slot_date == target_date,
+                BookingSlot.is_active.is_(True),
+            )
+        ).all()
+    )
+    active_blocked_hours = set(
+        db.scalars(
+            select(BlockedSlot.hour_of_day).where(
+                BlockedSlot.slot_date == target_date,
+                BlockedSlot.is_active.is_(True),
+            )
+        ).all()
+    )
+    active_locked_hours = set(
+        db.scalars(
+            select(SlotLock.hour_of_day).where(
+                SlotLock.slot_date == target_date,
+                SlotLock.released_at.is_(None),
+            )
+        ).all()
+    )
+
+    slots: list[PublicSlotItem] = []
+    for hour in range(open_h, close_h):
+        past = is_slot_in_past(target_date, hour, ref_local)
+        if not is_open:
+            state = "blocked"
+            selectable = False
+        elif hour in active_booked_hours:
+            state = "booked"
+            selectable = False
+        elif hour in active_blocked_hours:
+            state = "blocked"
+            selectable = False
+        elif hour in active_locked_hours:
+            state = "locked"
+            selectable = False
+        elif past:
+            state = "blocked"
+            selectable = False
+        else:
+            state = "available"
+            selectable = True
+
+        slots.append(
+            PublicSlotItem(
+                hour=hour,
+                label=format_hour_range(hour, hour + 1),
+                state=state,
+                is_past=past,
+                is_selectable=selectable,
+            )
+        )
+
+    return AvailabilityResponse(
+        date=target_date,
+        is_operating_day=is_open,
+        opening_time=cfg.opening_time,
+        closing_time=cfg.closing_time,
+        slot_duration_minutes=cfg.slot_duration_minutes,
+        timezone="Asia/Kolkata",
+        slots=slots,
+    )
+
+
+def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockResponse:
+    try:
+        sorted_hours = validate_contiguous_hours(hours)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"detail": str(exc), "code": "INVALID_SLOT_SELECTION"},
+        ) from exc
+
+    cfg = get_or_create_app_settings(db)
+    _validate_slots_within_schedule(cfg, target_date, sorted_hours)
+
+    try:
+        acquire_slot_advisory_locks(db, target_date, sorted_hours)
+        current_utc = now_utc()
+        release_expired_locks(db, current_utc)
+
+        booked = db.scalars(
+            select(BookingSlot.hour_of_day).where(
+                BookingSlot.slot_date == target_date,
+                BookingSlot.hour_of_day.in_(sorted_hours),
+                BookingSlot.is_active.is_(True),
+            )
+        ).all()
+        if booked:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "detail": f"Slot {format_hour_range(booked[0], booked[0] + 1)} is already booked.",
+                    "code": "SLOT_ALREADY_BOOKED",
+                },
+            )
+
+        blocked = db.scalars(
+            select(BlockedSlot.hour_of_day).where(
+                BlockedSlot.slot_date == target_date,
+                BlockedSlot.hour_of_day.in_(sorted_hours),
+                BlockedSlot.is_active.is_(True),
+            )
+        ).all()
+        if blocked:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "detail": f"Slot {format_hour_range(blocked[0], blocked[0] + 1)} is blocked by administration.",
+                    "code": "SLOT_BLOCKED",
+                },
+            )
+
+        locked = db.scalars(
+            select(SlotLock.hour_of_day).where(
+                SlotLock.slot_date == target_date,
+                SlotLock.hour_of_day.in_(sorted_hours),
+                SlotLock.released_at.is_(None),
+            )
+        ).all()
+        if locked:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "detail": f"Slot {format_hour_range(locked[0], locked[0] + 1)} is temporarily held by another guest.",
+                    "code": "SLOT_LOCKED",
+                },
+            )
+
+        lock_group_id = uuid.uuid4()
+        lock_token = secrets.token_urlsafe(24)
+        ttl_seconds = cfg.temp_lock_minutes * 60
+        expires_at = current_utc + timedelta(seconds=ttl_seconds)
+
+        for hour in sorted_hours:
+            db.add(
+                SlotLock(
+                    lock_group_id=lock_group_id,
+                    lock_token=lock_token,
+                    slot_date=target_date,
+                    hour_of_day=hour,
+                    expires_at=expires_at,
+                )
+            )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "detail": "One or more selected slots were just reserved by another guest.",
+                "code": "SLOT_CONFLICT",
+            },
+        ) from exc
+
+    return LockResponse(
+        lock_group_id=str(lock_group_id),
+        lock_token=lock_token,
+        date=target_date,
+        hours=sorted_hours,
+        expires_at=ensure_utc(expires_at),
+        ttl_seconds=ttl_seconds,
+    )
+
+
+def release_slot_lock(db: Session, lock_group_id: str, lock_token: str) -> None:
+    try:
+        group_uuid = uuid.UUID(lock_group_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"detail": "Invalid lock identifier.", "code": "INVALID_LOCK_ID"},
+        ) from exc
+
+    locks = db.scalars(
+        select(SlotLock).where(
+            SlotLock.lock_group_id == group_uuid,
+            SlotLock.released_at.is_(None),
+        )
+    ).all()
+
+    if not locks:
+        return
+
+    if not secrets.compare_digest(locks[0].lock_token, lock_token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"detail": "Lock token mismatch.", "code": "INVALID_LOCK_TOKEN"},
+        )
+
+    current_utc = now_utc()
+    for lock in locks:
+        lock.released_at = current_utc
+    db.commit()
+
+
+def get_admin_calendar(db: Session, target_date: date) -> AdminCalendarResponse:
+    cfg = get_or_create_app_settings(db)
+    release_expired_locks(db)
+    db.commit()
+
+    open_h, close_h = _operating_hours_range(cfg)
+    day_key = weekday_key_for_date(target_date)
+    is_open = day_key in cfg.operating_days
+
+    active_slot_rows = db.execute(
+        select(BookingSlot.hour_of_day, Booking.booking_code, Booking.customer_name_snapshot)
+        .join(Booking, Booking.id == BookingSlot.booking_id)
+        .where(BookingSlot.slot_date == target_date, BookingSlot.is_active.is_(True))
+    ).all()
+    booked_map = {
+        row[0]: (row[1], row[2] or "Guest Player") for row in active_slot_rows
+    }
+
+    cancelled_hours = set(
+        db.scalars(
+            select(BookingSlot.hour_of_day)
+            .join(Booking, Booking.id == BookingSlot.booking_id)
+            .where(
+                BookingSlot.slot_date == target_date,
+                BookingSlot.is_active.is_(False),
+                Booking.status == "cancelled",
+            )
+        ).all()
+    )
+
+    blocked_rows = db.execute(
+        select(BlockedSlot.hour_of_day, BlockedSlot.reason).where(
+            BlockedSlot.slot_date == target_date,
+            BlockedSlot.is_active.is_(True),
+        )
+    ).all()
+    blocked_map = {row[0]: row[1] for row in blocked_rows}
+
+    locked_rows = db.execute(
+        select(SlotLock.hour_of_day, SlotLock.expires_at).where(
+            SlotLock.slot_date == target_date,
+            SlotLock.released_at.is_(None),
+        )
+    ).all()
+    locked_map = {row[0]: row[1] for row in locked_rows}
+
+    items: list[AdminCalendarSlotItem] = []
+    for hour in range(open_h, close_h):
+        if hour in booked_map:
+            code, cname = booked_map[hour]
+            items.append(
+                AdminCalendarSlotItem(
+                    hour=hour,
+                    label=format_hour_range(hour, hour + 1),
+                    state="booked",
+                    booking_code=code,
+                    customer_name=cname,
+                    note=f"{code} · {cname}",
+                )
+            )
+        elif hour in blocked_map:
+            items.append(
+                AdminCalendarSlotItem(
+                    hour=hour,
+                    label=format_hour_range(hour, hour + 1),
+                    state="blocked",
+                    note=blocked_map[hour] or "Admin blocked",
+                )
+            )
+        elif hour in locked_map:
+            items.append(
+                AdminCalendarSlotItem(
+                    hour=hour,
+                    label=format_hour_range(hour, hour + 1),
+                    state="locked",
+                    note="Guest checkout lock active",
+                )
+            )
+        elif hour in cancelled_hours:
+            items.append(
+                AdminCalendarSlotItem(
+                    hour=hour,
+                    label=format_hour_range(hour, hour + 1),
+                    state="cancelled_open",
+                    note="Previously cancelled; open for booking",
+                )
+            )
+        else:
+            items.append(
+                AdminCalendarSlotItem(
+                    hour=hour,
+                    label=format_hour_range(hour, hour + 1),
+                    state="available",
+                    note="Open for online or manual booking" if is_open else "Closed operating day",
+                )
+            )
+
+    return AdminCalendarResponse(date=target_date, is_operating_day=is_open, slots=items)

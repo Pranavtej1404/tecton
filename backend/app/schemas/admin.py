@@ -1,0 +1,140 @@
+from datetime import date, datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.public import BookingSourceLiteral, BookingStatusLiteral, SlotStateLiteral
+
+WeekdayLiteral = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+class AdminLoginRequest(BaseModel):
+    identifier: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=1, max_length=255)
+
+
+class AdminUserResponse(BaseModel):
+    id: str
+    username: str
+    email: str | None
+    full_name: str
+    is_active: bool
+
+
+class AdminLoginResponse(BaseModel):
+    admin: AdminUserResponse
+    expires_at: datetime
+
+
+class AdminBookingItem(BaseModel):
+    id: str
+    booking_code: str
+    customer_name: str
+    mobile_number: str
+    date: date
+    start_hour: int
+    end_hour: int
+    start_time: str
+    end_time: str
+    slot_count: int
+    status: BookingStatusLiteral
+    source: BookingSourceLiteral
+    cancellation_reason: str | None = None
+    cancelled_at: datetime | None = None
+    created_at: datetime
+
+
+class AdminManualBookingRequest(BaseModel):
+    customer_name: str | None = Field(default=None, max_length=120)
+    mobile_number: str = Field(..., min_length=10, max_length=15)
+    date: date
+    hours: list[int] = Field(..., min_length=1, max_length=18)
+
+
+class AdminStatusUpdateRequest(BaseModel):
+    status: BookingStatusLiteral
+    reason: str | None = Field(default=None, max_length=255)
+
+
+class AdminCancelBookingRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=255)
+    override_cutoff: bool = True
+
+
+class AdminCalendarSlotItem(BaseModel):
+    hour: int
+    label: str
+    state: SlotStateLiteral
+    booking_code: str | None = None
+    customer_name: str | None = None
+    note: str
+
+
+class AdminCalendarResponse(BaseModel):
+    date: date
+    is_operating_day: bool
+    slots: list[AdminCalendarSlotItem]
+
+
+class AdminBlockSlotsRequest(BaseModel):
+    date: date
+    hours: list[int] = Field(..., min_length=1, max_length=24)
+    reason: str | None = Field(default=None, max_length=255)
+
+
+class AdminActivityResponse(BaseModel):
+    id: str
+    action: str
+    entity_type: str
+    entity_id: str
+    metadata: dict[str, Any]
+    created_at: datetime
+
+
+class AdminDashboardResponse(BaseModel):
+    date: date
+    todays_bookings_count: int
+    upcoming_bookings_count: int
+    available_slots_count: int
+    blocked_slots_count: int
+    cancelled_today_count: int
+    todays_schedule: list[AdminBookingItem]
+    recent_activity: list[AdminActivityResponse]
+
+
+class AdminSettingsResponse(BaseModel):
+    turf_name: str
+    venue_address: str
+    contact_number: str
+    opening_time: str
+    closing_time: str
+    operating_days: list[WeekdayLiteral]
+    slot_duration_minutes: Literal[60]
+    temp_lock_minutes: int
+    cancellation_cutoff_hours: int
+    surface_spec: str
+    turf_dimensions: str
+    facility_notes: dict[str, str]
+    updated_at: datetime
+
+
+class AdminSettingsUpdateRequest(BaseModel):
+    turf_name: str = Field(..., min_length=2, max_length=100)
+    venue_address: str = Field(default="", max_length=255)
+    contact_number: str = Field(default="", max_length=40)
+    opening_time: str = Field(..., pattern=r"^\d{2}:00$")
+    closing_time: str = Field(..., pattern=r"^\d{2}:00$")
+    operating_days: list[WeekdayLiteral] = Field(..., min_length=1)
+    temp_lock_minutes: int = Field(..., ge=2, le=30)
+    cancellation_cutoff_hours: int = Field(..., ge=1, le=48)
+    surface_spec: str | None = Field(default=None, max_length=120)
+    turf_dimensions: str | None = Field(default=None, max_length=80)
+    facility_notes: dict[str, str] | None = None
+
+    @field_validator("closing_time")
+    @classmethod
+    def closing_after_opening(cls, v: str, info) -> str:
+        opening = info.data.get("opening_time")
+        if opening and v <= opening:
+            raise ValueError("Closing time must be later than opening time.")
+        return v

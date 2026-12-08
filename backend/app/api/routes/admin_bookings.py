@@ -1,0 +1,124 @@
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_admin
+from app.core.database import get_db
+from app.models.admin_user import AdminUser
+from app.schemas.admin import (
+    AdminBookingItem,
+    AdminCancelBookingRequest,
+    AdminManualBookingRequest,
+    AdminStatusUpdateRequest,
+)
+from app.services.admin_service import (
+    cancel_admin_booking,
+    export_bookings_csv,
+    get_admin_booking_detail,
+    list_admin_bookings,
+    to_admin_booking_item,
+    update_admin_booking_status,
+)
+from app.services.booking_service import create_manual_booking
+
+router = APIRouter(prefix="/admin/bookings", tags=["Admin Bookings"])
+
+
+@router.get("", response_model=list[AdminBookingItem])
+def get_bookings_list(
+    search: str | None = Query(default=None),
+    target_date: date | None = Query(default=None, alias="date"),
+    status_filter: str | None = Query(default=None, alias="status"),
+    source_filter: str | None = Query(default=None, alias="source"),
+    _admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> list[AdminBookingItem]:
+    """List and filter booking records for management and history."""
+    return list_admin_bookings(
+        db,
+        search=search,
+        target_date=target_date,
+        status_filter=status_filter,
+        source_filter=source_filter,
+    )
+
+
+@router.get("/export.csv")
+def export_bookings(
+    search: str | None = Query(default=None),
+    target_date: date | None = Query(default=None, alias="date"),
+    status_filter: str | None = Query(default=None, alias="status"),
+    source_filter: str | None = Query(default=None, alias="source"),
+    _admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Export filtered booking records as CSV."""
+    records = list_admin_bookings(
+        db,
+        search=search,
+        target_date=target_date,
+        status_filter=status_filter,
+        source_filter=source_filter,
+    )
+    csv_body = export_bookings_csv(records)
+    return Response(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="tecton-turf-bookings.csv"'},
+    )
+
+
+@router.post("/manual", response_model=AdminBookingItem, status_code=status.HTTP_201_CREATED)
+def create_admin_manual_booking(
+    payload: AdminManualBookingRequest,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBookingItem:
+    """Create a manual phone/walk-in booking using the same slot availability & locking rules."""
+    booking = create_manual_booking(db, payload, admin_id=admin.id)
+    return to_admin_booking_item(booking)
+
+
+@router.get("/{booking_id_or_code}", response_model=AdminBookingItem)
+def get_booking_detail(
+    booking_id_or_code: str,
+    _admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBookingItem:
+    """Retrieve full booking details for authorized admin."""
+    return get_admin_booking_detail(db, booking_id_or_code)
+
+
+@router.patch("/{booking_id_or_code}/status", response_model=AdminBookingItem)
+def patch_booking_status(
+    booking_id_or_code: str,
+    payload: AdminStatusUpdateRequest,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBookingItem:
+    """Update booking status (e.g., completed, no_show, expired, cancelled) with audit logging."""
+    return update_admin_booking_status(
+        db,
+        booking_id_or_code,
+        payload.status,
+        payload.reason,
+        admin_id=admin.id,
+    )
+
+
+@router.post("/{booking_id_or_code}/cancel", response_model=AdminBookingItem)
+def post_admin_cancel_booking(
+    booking_id_or_code: str,
+    payload: AdminCancelBookingRequest,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBookingItem:
+    """Cancel a booking as admin (supports cutoff override, logged to audit_logs)."""
+    return cancel_admin_booking(
+        db,
+        booking_id_or_code,
+        payload.reason,
+        payload.override_cutoff,
+        admin_id=admin.id,
+    )

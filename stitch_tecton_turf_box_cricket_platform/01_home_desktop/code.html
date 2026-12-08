@@ -1,0 +1,376 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tecton Turf — Your Game. Your Ground.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turf-sage': '#87947A',
+        'on-turf-sage': '#1A1E18',
+        'deep-pitch': '#465442',
+        'on-deep-pitch': '#EAE5D8',
+        'moss-grey': '#A6AD9A',
+        'on-moss-grey': '#1D211B',
+        'warm-beige': '#EAE5D8',
+        'on-warm-beige': '#292D27',
+        'boundary-sand': '#C9BEA8',
+        'on-boundary-sand': '#292D27',
+        'cricket-red': '#B84438',
+        'on-cricket-red': '#F5F2EB',
+        'ink': '#292D27',
+        'on-ink': '#EAE5D8',
+        'muted-beige': '#E3DDCE',
+        'on-muted-beige': '#292D27',
+        'input-beige': '#DDD7C9',
+        'on-input-beige': '#292D27',
+        'warm-off-white': '#F5F2EB',
+        'secondary-ink': '#4A5047',
+        'pitch-ochre': '#B38A40',
+        'on-pitch-ochre': '#1A1E18',
+        'slate-moss': '#5B6456',
+        'on-slate-moss': '#EAE5D8',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '52px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'ball-roll': '900ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ball-roll': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ball-roll': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .turf-texture { background-image: repeating-linear-gradient(90deg, rgba(70,84,66,0.06) 0px, rgba(70,84,66,0.06) 2px, transparent 2px, transparent 10px); }
+    .paper-texture { background-image: radial-gradient(rgba(41,45,39,0.03) 1px, transparent 0); background-size: 16px 16px; }
+  </style>
+</head>
+<body class="bg-turf-sage text-on-turf-sage font-body min-h-[1024px] flex flex-col turf-texture" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- PUBLIC NAVIGATION -->
+  <header class="bg-deep-pitch text-on-deep-pitch border-b border-boundary-sand sticky top-0 z-40">
+    <div class="max-w-[1360px] mx-auto px-8 h-20 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3 group">
+        <svg class="w-8 h-8 shrink-0" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="33" height="33" rx="3" stroke="#C9BEA8" stroke-width="1.5"></rect>
+          <line x1="12" y1="9" x2="12" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="18" y1="9" x2="18" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="24" y1="9" x2="24" y2="27" stroke="#EAE5D8" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="10.5" y1="9" x2="25.5" y2="9" stroke="#C9BEA8" stroke-width="1.5" stroke-linecap="round"></line>
+          <circle cx="27" cy="24" r="4" fill="#B84438" stroke="#EAE5D8" stroke-width="0.75"></circle>
+        </svg>
+        <div class="flex flex-col">
+          <span class="font-headline text-headline-sm uppercase tracking-widest leading-none text-on-deep-pitch">Tecton Turf</span>
+          <span class="font-label text-label-sm uppercase tracking-widest text-on-deep-pitch">Box Cricket Club</span>
+        </div>
+      </a>
+
+      <nav class="flex items-center gap-8" aria-label="Primary Navigation">
+        <a href="/" class="flex items-center gap-2 font-label text-label-lg uppercase tracking-wider text-on-deep-pitch">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" fill="#B84438"></circle>
+            <path d="M7 5.5C10.5 9.5 10.5 14.5 7 18.5" stroke="#EAE5D8" stroke-width="1.5" stroke-dasharray="2 1.5" fill="none"></path>
+            <path d="M17 5.5C13.5 9.5 13.5 14.5 17 18.5" stroke="#EAE5D8" stroke-width="1.5" stroke-dasharray="2 1.5" fill="none"></path>
+          </svg>
+          <span>Home</span>
+        </a>
+        <a href="/turf" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch transition-colors duration-state-change">The Turf</a>
+        <a href="/book" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch transition-colors duration-state-change">Book a Slot</a>
+        <a href="/manage-booking" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch transition-colors duration-state-change">Manage Booking</a>
+        <!-- COMPONENT: button-primary -->
+        <a href="/book" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 bg-cricket-red text-on-cricket-red rounded-sm border border-cricket-red hover:bg-warm-beige hover:text-on-warm-beige hover:border-warm-beige transition-colors duration-state-change">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Book a Slot</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- ASYMMETRICAL EDITORIAL HERO -->
+    <section class="relative max-w-[1360px] mx-auto px-8 pt-12 pb-16">
+      <!-- Subtle Cricket Boundary Arcs -->
+      <svg class="absolute top-4 right-8 w-72 h-72 pointer-events-none opacity-45" viewBox="0 0 300 300" fill="none" aria-hidden="true">
+        <path d="M290 10C140 10 10 140 10 290" stroke="#C9BEA8" stroke-width="1.5"></path>
+        <path d="M290 50C165 50 50 165 50 290" stroke="#C9BEA8" stroke-width="1" stroke-dasharray="6 6"></path>
+      </svg>
+
+      <div class="grid grid-cols-12 gap-8 items-center relative z-10">
+        <!-- Left Editorial Column -->
+        <div class="col-span-5 flex flex-col gap-6">
+          <div class="flex items-center gap-3">
+            <span class="h-px w-10 bg-boundary-sand"></span>
+            <span class="font-label text-label-md uppercase tracking-widest text-on-turf-sage">Independent Box Cricket Ground</span>
+          </div>
+
+          <h1 class="font-display text-display-xl uppercase tracking-tight text-on-turf-sage text-balance">
+            Your Game.<br>Your Ground.
+          </h1>
+
+          <p class="font-body text-body-lg text-on-turf-sage max-w-prose text-pretty">
+            Built for clean strokeplay under floodlights. Tecton Turf offers a tournament-grade enclosed artificial pitch with fixed one-hour match slots, transparent availability, and instant guest booking.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-4 pt-2">
+            <!-- COMPONENT: button-primary -->
+            <a href="/book" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center min-h-[44px] px-7 py-3 bg-cricket-red text-on-cricket-red rounded-sm border border-cricket-red hover:bg-deep-pitch hover:border-deep-pitch transition-colors duration-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Book a Slot</span>
+            </a>
+            <!-- COMPONENT: button-secondary -->
+            <a href="/turf" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center min-h-[44px] px-7 py-3 bg-deep-pitch text-on-deep-pitch rounded-sm border border-deep-pitch hover:bg-ink transition-colors duration-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Explore the Turf</span>
+            </a>
+          </div>
+
+          <!-- Signature Red Cricket Ball Anchor Card -->
+          <div class="mt-4 bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-4 flex items-center gap-4 max-w-sm paper-texture">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBFum7IA0RKxrMkjiya8B_vA0LezLkQFu6_t1BqzH7kc0G100rd2N2ymLkwZdIN1IRRgzTj_MnX8MdrtwkHZ1sfGRhYfYfo6CNuxp62x6IinkWYdCw84Y1Z2RzUpRmTG5y5aHn_G6m9EHS-fzHNb00f_aVrAn8JwoGWE44EOt3K1x1gjZnwMZ0AV1_8CqNFej4awwE03yL4PR_uF4wXBuxQdJOSVJNfjACdG_q4aNoXrZksUds7GJ1ZAnc_qIAiiw" alt="Red leather cricket ball on green turf" class="w-16 h-16 rounded-full object-cover border-2 border-cricket-red shrink-0">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-md uppercase tracking-wider text-deep-pitch">One-Hour Match Slots</span>
+              <span class="font-body text-body-sm text-on-warm-beige">Guest booking with mobile number. No account required.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Asymmetrical Hero Photograph + Crease Frame -->
+        <div class="col-span-7 relative">
+          <div class="relative border border-boundary-sand p-3 bg-moss-grey rounded-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrB-IBO3-qdI_Xs9-ijY7qi0Q5Tanmk1PFxAsHzRuHOyrH3d4xtgqKdoTxiJYuo1EOr3rIzuXMxsUpi2PjdVaeEeZFhkp_FQ_6H7dlPMDRbp-aRyxYNO9hQC3V9sOu-zE0QwI2WNgBlQ11dLwh0xJjRTfj6j1qcSgrPhNe03BB64lMFE3EUoZX04izx4p6Bvoi4pFZoDxfzwJka-BsetH0UbUweC67z3T1BNMeciHmEw-Y537jQySSgpjxA" alt="Tecton Turf box cricket pitch at dusk under floodlights" class="w-full h-[520px] object-cover rounded-sm">
+            <!-- Crease Line Overlay -->
+            <div class="absolute bottom-6 left-6 right-6 bg-deep-pitch text-on-deep-pitch border border-boundary-sand px-5 py-3.5 rounded-sm flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <svg class="w-6 h-6 shrink-0" viewBox="0 0 32 32" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="ballGradHome" cx="35%" cy="35%" r="65%">
+                      <stop offset="0%" stop-color="#D9584A"></stop>
+                      <stop offset="60%" stop-color="#B84438"></stop>
+                      <stop offset="100%" stop-color="#78251C"></stop>
+                    </radialGradient>
+                  </defs>
+                  <circle cx="16" cy="16" r="14" fill="url(#ballGradHome)"></circle>
+                  <path d="M9 6C14 12 14 20 9 26" stroke="#EAE5D8" stroke-width="1.6" stroke-dasharray="2.5 2" fill="none"></path>
+                  <path d="M23 6C18 12 18 20 23 26" stroke="#EAE5D8" stroke-width="1.6" stroke-dasharray="2.5 2" fill="none"></path>
+                </svg>
+                <span class="font-headline text-headline-sm uppercase tracking-wide">Enclosed Box Pitch · Floodlit</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-deep-pitch tabular-nums">60-MIN SLOTS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHORT INTRODUCTION & BOUNDARY RULE -->
+    <section class="bg-warm-beige text-on-warm-beige border-y border-boundary-sand py-16 paper-texture">
+      <div class="max-w-[1360px] mx-auto px-8 grid grid-cols-12 gap-8 items-center">
+        <div class="col-span-4">
+          <span class="font-label text-label-md uppercase tracking-widest text-secondary-ink">The Club Standard</span>
+          <h2 class="font-headline text-headline-lg uppercase mt-2 text-on-warm-beige">A Ground Built For Serious Tape &amp; Leather Play</h2>
+        </div>
+        <div class="col-span-8 grid grid-cols-2 gap-8 border-l border-boundary-sand pl-8">
+          <p class="font-body text-body-md text-on-warm-beige text-pretty">
+            Tecton Turf strips away the clutter of multi-sport complexes. Every inch—from the true-bounce artificial surface to the high-tension perimeter netting—is tuned for fast-paced box cricket.
+          </p>
+          <p class="font-body text-body-md text-on-warm-beige text-pretty">
+            Whether you are organising an evening 6-a-side fixture or locking in consecutive hours for a weekend knockout, slots are reserved cleanly in fixed one-hour blocks.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FACILITIES PREVIEW -->
+    <section class="max-w-[1360px] mx-auto px-8 py-16">
+      <div class="flex items-end justify-between mb-10 border-b border-boundary-sand pb-4">
+        <div>
+          <span class="font-label text-label-md uppercase tracking-widest text-on-turf-sage">On The Ground</span>
+          <h2 class="font-headline text-headline-lg uppercase text-on-turf-sage mt-1">Turf Facilities</h2>
+        </div>
+        <a href="/turf" class="font-label text-label-lg uppercase tracking-wider text-on-turf-sage underline underline-offset-4 hover:text-deep-pitch">View Full Venue Details</a>
+      </div>
+
+      <div class="grid grid-cols-3 gap-6 items-stretch">
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQCBg_tI82BX_zVIWPEeNkxT2DsMlpP-BJo4r6NYViyQLH-qYCGYDa7kePAXp4BGXBDE68GSzc5EXf5ZKiGG7SBR4mwOICERNT6BSfnPKnI59nFbhY8ZHLARIEzko_eRbU97u1s9_Knif8A4awci15c5LUa3jLBblBJdEb3uUWEiJW4r31e7BJ-066dAEmQ1r828qyMncjdFovM6z3wHCudwk06Zm58NxwBAKTldWRHeB62_TZcKeAYImNdbtUnAs" alt="Overhead LED floodlights illuminating the cricket turf" class="w-full h-52 object-cover border-b border-boundary-sand">
+          <header class="px-6 pt-5 pb-2">
+            <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm uppercase">High-Mast Floodlights</h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-ink">Evening &amp; Night Fixtures</p>
+          </header>
+          <div class="px-6 pb-6">
+            <p data-design-text-token="body-md" class="font-body text-body-md">Even, glare-free illumination across the crease and outfield so bowlers and batters track every delivery clearly.</p>
+          </div>
+        </article>
+
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBi2brUflLZnGdGotBhC2fPP5SAQusWVohb3LDsxFBbBijgz6hfSIHQm7QhLs8p9ZR9ms9Vo3B3yKzQE5loGkKW5Ev2og9iDmd4OT8ekqhJslWQOKMfZ_lycCQd1lP715UX8v6HuNUF0F04U9V7wk7SRFyW44hJUUVAuwW_PciLxSEJ5wDZS9OeMzJBQA5AxQDpvjJ4zhNPi7wfberLGSisaviRkS1ccFvjILIuHbd-FjGaOy2-hBTvWIM" alt="Cricketer batting inside the enclosed turf nets" class="w-full h-52 object-cover border-b border-boundary-sand">
+          <header class="px-6 pt-5 pb-2">
+            <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm uppercase">True-Bounce Turf &amp; Nets</h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-ink">Shock-Absorbing Surface</p>
+          </header>
+          <div class="px-6 pb-6">
+            <p data-design-text-token="body-md" class="font-body text-body-md">Dense monofilament turf with consistent pace and taut overhead enclosure netting built for uninterrupted overs.</p>
+          </div>
+        </article>
+
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrA42C69RSIv8kIn1hq0esIWhWAhykfp5WWjV4IQ-wzStt5V5mzQhwxg5LNS_y8s-WPguGTpw2uJ6M6K2d6z3EVwLgwDv9xEgtfXtsWYmiyrD7SPy6lX0MqcOnkjzXiUF_wdbSEjDIATQz1agkP28RTDco1Vuc8j_ubWJbdK10qTMHMntjS7VnZ5J5Ed2k0PDCWoPxVZKFdlkA40KwUYyTF4qUSZ3_dKcfbOpxRe5q3vKleoIiaE-zCSETQbE1P6" alt="Timber dugout seating beside the pitch" class="w-full h-52 object-cover border-b border-boundary-sand">
+          <header class="px-6 pt-5 pb-2">
+            <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm uppercase">Players&#39; Dugout</h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-ink">Sideline &amp; Kit Staging</p>
+          </header>
+          <div class="px-6 pb-6">
+            <p data-design-text-token="body-md" class="font-body text-body-md">Shaded timber bench seating, kit bag storage, and clear pitch sightlines for waiting squads between innings.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- HOW BOOKING WORKS + LOCATION PREVIEW -->
+    <section class="bg-moss-grey text-on-moss-grey border-y border-boundary-sand py-16">
+      <div class="max-w-[1360px] mx-auto px-8 grid grid-cols-12 gap-10 items-start">
+        <div class="col-span-7 flex flex-col gap-6">
+          <h2 class="font-headline text-headline-lg uppercase text-on-moss-grey">Three Steps To The Crease</h2>
+          <div class="grid grid-cols-3 gap-4">
+            <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-5 flex flex-col gap-2">
+              <span class="font-mono text-mono-md text-deep-pitch font-bold">STEP 01</span>
+              <h3 class="font-headline text-headline-sm uppercase">Pick Your Hours</h3>
+              <p class="font-body text-body-sm text-secondary-ink">Select a date and one or more consecutive one-hour slots.</p>
+            </div>
+            <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-5 flex flex-col gap-2">
+              <span class="font-mono text-mono-md text-deep-pitch font-bold">STEP 02</span>
+              <h3 class="font-headline text-headline-sm uppercase">Enter Mobile</h3>
+              <p class="font-body text-body-sm text-secondary-ink">Confirm as a guest with your mobile number—no login or online payment.</p>
+            </div>
+            <div class="bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-5 flex flex-col gap-2">
+              <span class="font-mono text-mono-md text-deep-pitch font-bold">STEP 03</span>
+              <h3 class="font-headline text-headline-sm uppercase">Get Booking ID</h3>
+              <p class="font-body text-body-sm text-secondary-ink">Receive your unique Booking ID to manage or cancel within policy.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-span-5 bg-warm-beige text-on-warm-beige border border-boundary-sand rounded-md p-6 flex flex-col gap-4 paper-texture">
+          <div class="flex items-center justify-between border-b border-boundary-sand pb-3">
+            <h3 class="font-headline text-headline-md uppercase">Location Preview</h3>
+            <span class="material-symbols-outlined text-[22px] text-cricket-red" aria-hidden="true">location_on</span>
+          </div>
+          <p class="font-body text-body-md text-on-warm-beige">[Venue Address Placeholder — Configure in Admin Settings]</p>
+          <p class="font-body text-body-sm text-secondary-ink">Operating Hours: [Configured Opening – Closing Time]</p>
+          <div class="pt-2 flex items-center gap-4">
+            <a href="/book" class="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 bg-cricket-red text-on-cricket-red rounded-sm hover:bg-deep-pitch transition-colors duration-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Book a Slot</span>
+            </a>
+            <a href="/turf#location" class="font-label text-label-md uppercase tracking-wider text-on-warm-beige underline underline-offset-4">View Map &amp; Contact</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL BOOKING CTA -->
+    <section class="max-w-[1360px] mx-auto px-8 py-16 text-center">
+      <div class="bg-deep-pitch text-on-deep-pitch border border-boundary-sand rounded-md p-12 flex flex-col items-center gap-5 relative overflow-hidden">
+        <svg class="w-full h-6 text-on-deep-pitch opacity-40" viewBox="0 0 800 24" fill="none" aria-hidden="true">
+          <path d="M0 22 Q400 2 800 22" stroke="currentColor" stroke-width="1.5"></path>
+        </svg>
+        <h2 class="font-display text-display-lg uppercase text-on-deep-pitch">Ready For The First Ball?</h2>
+        <p class="font-body text-body-lg text-on-deep-pitch max-w-xl">Lock in your one-hour turf slot in under a minute. Guest checkout, instant Booking ID.</p>
+        <a href="/book" class="inline-flex items-center justify-center min-h-[44px] px-8 py-3.5 bg-cricket-red text-on-cricket-red rounded-sm hover:bg-warm-beige hover:text-on-warm-beige transition-colors duration-state-change">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Book a Slot Now</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <!-- CURVED BOUNDARY GRAPHIC + FOOTER -->
+  <div class="w-full overflow-hidden leading-none">
+    <svg class="w-full h-8 text-deep-pitch" viewBox="0 0 1440 32" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 32 Q720 0 1440 32 L1440 32 L0 32 Z" fill="currentColor"></path>
+      <path d="M0 31 Q720 1 1440 31" stroke="#C9BEA8" stroke-width="1.5" fill="none"></path>
+    </svg>
+  </div>
+  <footer class="bg-deep-pitch text-on-deep-pitch py-10">
+    <div class="max-w-[1360px] mx-auto px-8 flex items-center justify-between border-b border-boundary-sand/30 pb-8">
+      <div class="flex flex-col gap-1">
+        <span class="font-headline text-headline-md uppercase tracking-widest">Tecton Turf</span>
+        <span class="font-body text-body-sm text-on-deep-pitch">Independent Box Cricket Club · One-Hour Slot Bookings</span>
+      </div>
+      <div class="flex items-center gap-8">
+        <a href="/" class="font-label text-label-md uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Home</a>
+        <a href="/turf" class="font-label text-label-md uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">The Turf</a>
+        <a href="/book" class="font-label text-label-md uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Book a Slot</a>
+        <a href="/manage-booking" class="font-label text-label-md uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Manage Booking</a>
+      </div>
+    </div>
+    <div class="max-w-[1360px] mx-auto px-8 pt-6 flex items-center justify-between text-body-sm text-on-deep-pitch">
+      <span>© 2026 Tecton Turf. All match slots are 60 minutes.</span>
+      <a href="/admin/login" class="font-label text-label-sm uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Admin Login</a>
+    </div>
+  </footer>
+
+
+
+</body></html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Confirmed — Tecton Turf</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'turf-sage': '#87947A',
+        'on-turf-sage': '#1A1E18',
+        'deep-pitch': '#465442',
+        'on-deep-pitch': '#EAE5D8',
+        'moss-grey': '#A6AD9A',
+        'on-moss-grey': '#1D211B',
+        'warm-beige': '#EAE5D8',
+        'on-warm-beige': '#292D27',
+        'boundary-sand': '#C9BEA8',
+        'on-boundary-sand': '#292D27',
+        'cricket-red': '#B84438',
+        'on-cricket-red': '#F5F2EB',
+        'ink': '#292D27',
+        'on-ink': '#EAE5D8',
+        'muted-beige': '#E3DDCE',
+        'on-muted-beige': '#292D27',
+        'input-beige': '#DDD7C9',
+        'on-input-beige': '#292D27',
+        'warm-off-white': '#F5F2EB',
+        'secondary-ink': '#4A5047',
+        'pitch-ochre': '#B38A40',
+        'on-pitch-ochre': '#1A1E18',
+        'slate-moss': '#5B6456',
+        'on-slate-moss': '#EAE5D8',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '52px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.75px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'ball-roll': '900ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'ball-roll': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ball-roll': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes rollPitch {
+      0% { transform: translateX(0px) rotate(0deg); }
+      75% { transform: translateX(350px) rotate(540deg); }
+      100% { transform: translateX(365px) rotate(600deg); }
+    }
+    @keyframes stumpLeft { 0%, 72% { transform: rotate(0deg); } 100% { transform: rotate(-18deg) translateX(-4px); } }
+    @keyframes stumpMid { 0%, 72% { transform: rotate(0deg); } 100% { transform: rotate(8deg) translateY(-3px); } }
+    @keyframes stumpRight { 0%, 72% { transform: rotate(0deg); } 100% { transform: rotate(22deg) translateX(5px); } }
+    .anim-ball { animation: rollPitch 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards; transform-box: fill-box; transform-origin: center; }
+    .anim-stump-l { animation: stumpLeft 1.4s ease-out forwards; transform-box: fill-box; transform-origin: bottom center; }
+    .anim-stump-m { animation: stumpMid 1.4s ease-out forwards; transform-box: fill-box; transform-origin: bottom center; }
+    .anim-stump-r { animation: stumpRight 1.4s ease-out forwards; transform-box: fill-box; transform-origin: bottom center; }
+  </style>
+</head>
+<body class="bg-turf-sage text-on-turf-sage font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- PUBLIC NAVIGATION -->
+  <header class="bg-deep-pitch text-on-deep-pitch border-b border-boundary-sand sticky top-0 z-40">
+    <div class="max-w-[1360px] mx-auto px-8 h-20 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <span class="font-headline text-headline-sm uppercase tracking-widest text-on-deep-pitch">Tecton Turf</span>
+      </a>
+      <nav class="flex items-center gap-8">
+        <a href="/" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Home</a>
+        <a href="/turf" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">The Turf</a>
+        <a href="/book" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Book a Slot</a>
+        <a href="/manage-booking" class="font-label text-label-lg uppercase tracking-wider text-on-deep-pitch hover:text-on-deep-pitch">Manage Booking</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1360px] w-full mx-auto px-8 py-12 grid grid-cols-12 gap-10 items-center">
+    <!-- Left Column: Bowling Celebration Animation + Headline -->
+    <div class="col-span-6 flex flex-col gap-6">
+      <div class="inline-flex items-center gap-2 bg-deep-pitch text-on-deep-pitch px-3.5 py-1.5 rounded-sm w-fit">
+        <span class="w-2.5 h-2.5 rounded-full bg-cricket-red"></span>
+        <span class="font-label text-label-sm uppercase tracking-widest">Match Slot Confirmed</span>
+      </div>
+
+      <h1 class="font-display text-display-xl uppercase text-on-turf-sage">You&#39;re On The Pitch.</h1>
+      <p class="font-body text-body-lg text-on-turf-sage max-w-prose">
+        Your turf reservation is locked in. Save your Booking ID below to retrieve or cancel your slot within the club policy window.
+      </p>
+
+      <!-- SIGNATURE BOWLING CELEBRATION ANIMATION -->
+      <div class="bg-deep-pitch text-on-deep-pitch border border-boundary-sand rounded-md p-6">
+        <svg viewBox="0 0 460 110" class="w-full h-28" aria-label="Red cricket ball rolling down the pitch into three stumps">
+          <!-- Pitch strip & Crease lines -->
+          <rect x="10" y="76" width="440" height="18" rx="2" fill="#87947A" opacity="0.4"></rect>
+          <line x1="20" y1="85" x2="440" y2="85" stroke="#C9BEA8" stroke-width="1.5" stroke-dasharray="6 4"></line>
+          <line x1="400" y1="68" x2="400" y2="96" stroke="#EAE5D8" stroke-width="2"></line>
+          <!-- Three Stumps -->
+          <g class="anim-stump-l">
+            <rect x="406" y="34" width="4" height="50" rx="1" fill="#EAE5D8"></rect>
+          </g>
+          <g class="anim-stump-m">
+            <rect x="414" y="34" width="4" height="50" rx="1" fill="#EAE5D8"></rect>
+          </g>
+          <g class="anim-stump-r">
+            <rect x="422" y="34" width="4" height="50" rx="1" fill="#EAE5D8"></rect>
+          </g>
+          <!-- Rolling Red Cricket Ball -->
+          <g class="anim-ball">
+            <circle cx="32" cy="70" r="14" fill="#B84438" stroke="#EAE5D8" stroke-width="1"></circle>
+            <path d="M25 60C30 66 30 74 25 80" stroke="#EAE5D8" stroke-width="1.5" stroke-dasharray="2 1.5" fill="none"></path>
+            <path d="M39 60C34 66 34 74 39 80" stroke="#EAE5D8" stroke-width="1.5" stroke-dasharray="2 1.5" fill="none"></path>
+          </g>
+        </svg>
+        <div class="flex items-center justify-between pt-2 border-t border-boundary-sand/30 text-body-sm text-on-deep-pitch">
+          <span>Clean bowled — pitch reserved for your squad</span>
+          <span class="font-mono text-mono-sm">CONFIRMED</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Confirmed Match Scorecard -->
+    <section class="col-span-6 bg-warm-beige text-on-warm-beige border-2 border-deep-pitch rounded-md p-8 flex flex-col gap-6">
+      <div class="flex items-center justify-between border-b border-boundary-sand pb-5">
+        <div>
+          <span class="font-label text-label-sm uppercase tracking-widest text-secondary-ink">Unique Booking ID</span>
+          <div id="booking-id-val" class="font-mono text-headline-md font-bold text-deep-pitch tracking-wider mt-1">TT-2026-0842</div>
+        </div>
+        <button id="copy-id-btn" type="button" class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 bg-muted-beige text-on-muted-beige border border-boundary-sand rounded-sm hover:bg-deep-pitch hover:text-on-deep-pitch transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
+          <span id="copy-id-label" class="font-label text-label-md uppercase">Copy ID</span>
+        </button>
+      </div>
+
+      <dl class="divide-y divide-boundary-sand">
+        <div class="py-3 flex justify-between">
+          <dt class="font-label text-label-md uppercase text-secondary-ink">Player Name</dt>
+          <dd class="font-body text-body-md font-medium">Rohan Kulkarni</dd>
+        </div>
+        <div class="py-3 flex justify-between">
+          <dt class="font-label text-label-md uppercase text-secondary-ink">Registered Mobile</dt>
+          <dd class="font-mono text-mono-md tabular-nums">+91 ••••••4821</dd>
+        </div>
+        <div class="py-3 flex justify-between">
+          <dt class="font-label text-label-md uppercase text-secondary-ink">Match Date</dt>
+          <dd class="font-mono text-mono-md tabular-nums">08 Dec 2026</dd>
+        </div>
+        <div class="py-3 flex justify-between">
+          <dt class="font-label text-label-md uppercase text-secondary-ink">Start Time</dt>
+          <dd class="font-mono text-mono-md tabular-nums">18:00</dd>
+        </div>
+        <div class="py-3 flex justify-between">
+          <dt class="font-label text-label-md uppercase text-secondary-ink">End Time</dt>
+          <dd class="font-mono text-mono-md tabular-nums">20:00</dd>
+        </div>
+        <div class="py-3 flex justify-between">
+          <dt class="font-label text-label-md uppercase text-secondary-ink">Total Duration</dt>
+          <dd class="font-mono text-mono-md font-medium tabular-nums">2 Hours (2 Slots)</dd>
+        </div>
+        <div class="py-3 flex justify-between items-center">
+          <dt class="font-label text-label-md uppercase text-secondary-ink">Booking Status</dt>
+          <dd class="px-3 py-1 bg-deep-pitch text-on-deep-pitch rounded-sm font-label text-label-sm uppercase">Confirmed</dd>
+        </div>
+      </dl>
+
+      <div class="pt-4 border-t border-boundary-sand flex items-center justify-between gap-4">
+        <a href="/manage-booking" class="inline-flex items-center justify-center min-h-[44px] px-6 py-3 bg-cricket-red text-on-cricket-red rounded-sm hover:bg-deep-pitch transition-colors duration-state-change">
+          <span class="font-label text-label-lg uppercase tracking-wider">Manage Booking</span>
+        </a>
+        <a href="/" class="font-label text-label-md uppercase tracking-wider text-on-warm-beige underline underline-offset-4">Back to Home</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-deep-pitch text-on-deep-pitch border-t border-boundary-sand py-8">
+    <div class="max-w-[1360px] mx-auto px-8 flex items-center justify-between text-body-sm text-on-deep-pitch">
+      <span>© 2026 Tecton Turf</span>
+      <a href="/admin/login" class="font-label text-label-sm uppercase tracking-wider hover:text-on-deep-pitch">Admin Login</a>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('copy-id-btn').addEventListener('click', function() {
+      const idText = document.getElementById('booking-id-val').textContent.trim();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(idText).catch(function(){});
+      }
+      document.getElementById('copy-id-label').textContent = 'Copied';
+      setTimeout(function() { document.getElementById('copy-id-label').textContent = 'Copy ID'; }, 1800);
+    });
+  </script>
+
+
+</body></html>

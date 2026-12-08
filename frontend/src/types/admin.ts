@@ -1,0 +1,83 @@
+import type { BookingSource, BookingStatus, SlotState } from '@/types/booking';
+
+export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  email: string | null;
+  full_name: string;
+  is_active: boolean;
+}
+
+export interface AdminLoginResponse {
+  admin: AdminUser;
+  expires_at: string;
+}
+
+export interface AdminBookingItem {
+  id: string;
+  booking_code: string;
+  customer_name: string;
+  mobile_number: string;
+  date: string;
+  start_hour: number;
+  end_hour: number;
+  start_time: string;
+  end_time: string;
+  slot_count: number;
+  status: BookingStatus;
+  source: BookingSource;
+  cancellation_reason: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+}
+
+export interface AdminActivityItem {
+  id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AdminDashboardResponse {
+  date: string;
+  todays_bookings_count: number;
+  upcoming_bookings_count: number;
+  available_slots_count: number;
+  blocked_slots_count: number;
+  cancelled_today_count: number;
+  todays_schedule: AdminBookingItem[];
+  recent_activity: AdminActivityItem[];
+}
+
+export interface AdminCalendarResponse {
+  date: string;
+  is_operating_day: boolean;
+  slots: Array<{
+    hour: number;
+    label: string;
+    state: Exclude<SlotState, 'selected'>;
+    booking_code: string | null;
+    customer_name: string | null;
+    note: string;
+  }>;
+}
+
+export interface AdminSettingsResponse {
+  turf_name: string;
+  venue_address: string;
+  contact_number: string;
+  opening_time: string;
+  closing_time: string;
+  operating_days: WeekdayKey[];
+  slot_duration_minutes: 60;
+  temp_lock_minutes: number;
+  cancellation_cutoff_hours: number;
+  surface_spec: string;
+  turf_dimensions: string;
+  facility_notes: Record<string, string>;
+  updated_at: string;
+}

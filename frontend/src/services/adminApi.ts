@@ -1,0 +1,162 @@
+import { env } from '@/config/env';
+import { ApiError, apiRequest } from '@/services/apiClient';
+import type {
+  AdminBookingItem,
+  AdminCalendarResponse,
+  AdminDashboardResponse,
+  AdminLoginResponse,
+  AdminSettingsResponse,
+  AdminUser,
+  WeekdayKey,
+} from '@/types/admin';
+import type { BookingSource, BookingStatus } from '@/types/booking';
+
+export interface AdminBookingsFilterParams {
+  search?: string;
+  date?: string;
+  status?: 'all' | BookingStatus;
+  source?: 'all' | BookingSource;
+}
+
+function buildBookingQueryString(filters: AdminBookingsFilterParams): string {
+  const params = new URLSearchParams();
+  if (filters.search?.trim()) params.set('search', filters.search.trim());
+  if (filters.date) params.set('date', filters.date);
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status);
+  if (filters.source && filters.source !== 'all') params.set('source', filters.source);
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
+export function adminLogin(payload: {
+  identifier: string;
+  password: string;
+}): Promise<AdminLoginResponse> {
+  return apiRequest<AdminLoginResponse>('/admin/auth/login', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function adminLogout(): Promise<{ status: string }> {
+  return apiRequest<{ status: string }>('/admin/auth/logout', { method: 'POST' });
+}
+
+export function fetchAdminMe(): Promise<AdminUser> {
+  return apiRequest<AdminUser>('/admin/auth/me');
+}
+
+export function fetchAdminDashboard(): Promise<AdminDashboardResponse> {
+  return apiRequest<AdminDashboardResponse>('/admin/dashboard');
+}
+
+export function fetchAdminBookings(
+  filters: AdminBookingsFilterParams = {},
+): Promise<AdminBookingItem[]> {
+  return apiRequest<AdminBookingItem[]>(`/admin/bookings${buildBookingQueryString(filters)}`);
+}
+
+export function createAdminManualBooking(payload: {
+  customer_name?: string;
+  mobile_number: string;
+  date: string;
+  hours: number[];
+}): Promise<AdminBookingItem> {
+  return apiRequest<AdminBookingItem>('/admin/bookings/manual', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function updateAdminBookingStatus(
+  idOrCode: string,
+  payload: { status: BookingStatus; reason?: string },
+): Promise<AdminBookingItem> {
+  return apiRequest<AdminBookingItem>(
+    `/admin/bookings/${encodeURIComponent(idOrCode)}/status`,
+    {
+      method: 'PATCH',
+      body: payload,
+    },
+  );
+}
+
+export function cancelAdminBooking(
+  idOrCode: string,
+  payload: { reason?: string; override_cutoff?: boolean },
+): Promise<AdminBookingItem> {
+  return apiRequest<AdminBookingItem>(
+    `/admin/bookings/${encodeURIComponent(idOrCode)}/cancel`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
+}
+
+export async function downloadAdminBookingsCsv(
+  filters: AdminBookingsFilterParams = {},
+): Promise<void> {
+  const url = `${env.apiBaseUrl}/admin/bookings/export.csv${buildBookingQueryString(filters)}`;
+  const response = await fetch(url, { credentials: 'include' });
+  if (!response.ok) {
+    throw new ApiError('Failed to export bookings CSV.', response.status);
+  }
+  const csvText = await response.text();
+  const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = 'tecton-turf-bookings.csv';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(objectUrl);
+}
+
+export function fetchAdminCalendar(date: string): Promise<AdminCalendarResponse> {
+  return apiRequest<AdminCalendarResponse>(
+    `/admin/calendar?date=${encodeURIComponent(date)}`,
+  );
+}
+
+export function blockAdminSlots(payload: {
+  date: string;
+  hours: number[];
+  reason?: string;
+}): Promise<{ date: string; blocked_hours: number[] }> {
+  return apiRequest<{ date: string; blocked_hours: number[] }>('/admin/calendar/block', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function unblockAdminSlots(payload: {
+  date: string;
+  hours: number[];
+}): Promise<{ date: string; unblocked_hours: number[] }> {
+  return apiRequest<{ date: string; unblocked_hours: number[] }>('/admin/calendar/unblock', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function fetchAdminSettings(): Promise<AdminSettingsResponse> {
+  return apiRequest<AdminSettingsResponse>('/admin/settings');
+}
+
+export function updateAdminSettings(payload: {
+  turf_name: string;
+  venue_address: string;
+  contact_number: string;
+  opening_time: string;
+  closing_time: string;
+  operating_days: WeekdayKey[];
+  temp_lock_minutes: number;
+  cancellation_cutoff_hours: number;
+}): Promise<AdminSettingsResponse> {
+  return apiRequest<AdminSettingsResponse>('/admin/settings', {
+    method: 'PUT',
+    body: payload,
+  });
+}
