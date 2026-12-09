@@ -287,3 +287,80 @@ def test_required_database_indexes_defined() -> None:
     assert "uq_active_blocked_slot" in block_indexes
     assert any("booking_code" in name for name in booking_indexes)
     assert any("booking_date" in name for name in booking_indexes)
+
+
+def test_cors_normalizes_trailing_slash_and_supports_bearer_admin_auth(
+    isolated_db_session,
+    monkeypatch,
+) -> None:
+    from fastapi.testclient import TestClient
+    from app.core.database import get_db
+    from app.main import create_app
+
+    parsed = Settings(
+        _env_file=None,
+        BACKEND_CORS_ORIGINS="https://turf.thetectongroup.com/, http://localhost:5173/",
+    )
+    assert parsed.BACKEND_CORS_ORIGINS == [
+        "https://turf.thetectongroup.com",
+        "http://localhost:5173",
+    ]
+    assert parsed.effective_cookie_samesite == "lax"
+
+    prod_settings = Settings(
+        _env_file=None,
+        APP_ENV="production",
+        DEBUG=False,
+        ADMIN_JWT_SECRET="x" * 40,
+        DATABASE_URL="postgresql+psycopg://user:realpass@db:5432/tecton_turf",
+    )
+    assert prod_settings.effective_cookie_samesite == "none"
+
+    monkeypatch.setattr(
+        settings,
+        "BACKEND_CORS_ORIGINS",
+        ["https://turf.thetectongroup.com"],
+    )
+    app = create_app()
+
+    def override_get_db():
+        db = isolated_db_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            preflight = client.options(
+                f"{settings.API_V1_PREFIX}/public/turf",
+                headers={
+                    "Origin": "https://turf.thetectongroup.com",
+                    "Access-Control-Request-Method": "GET",
+                },
+            )
+            assert preflight.status_code == 200
+            assert (
+                preflight.headers.get("access-control-allow-origin")
+                == "https://turf.thetectongroup.com"
+            )
+
+            login_resp = client.post(
+                f"{settings.API_V1_PREFIX}/admin/auth/login",
+                json={"identifier": "testadmin", "password": "StrongTestPass123!"},
+            )
+            assert login_resp.status_code == 200
+            token = login_resp.json()["access_token"]
+            assert token
+
+            # Clear cookies to simulate cross-origin browser blocking third-party cookies
+            client.cookies.clear()
+            me_resp = client.get(
+                f"{settings.API_V1_PREFIX}/admin/auth/me",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert me_resp.status_code == 200
+            assert me_resp.json()["username"] == "testadmin"
+    finally:
+        app.dependency_overrides.clear()

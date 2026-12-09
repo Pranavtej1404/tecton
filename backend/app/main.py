@@ -53,6 +53,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.BACKEND_CORS_ORIGINS,
+        allow_origin_regex=settings.BACKEND_CORS_ORIGIN_REGEX or None,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization"],
@@ -73,6 +74,14 @@ def create_app() -> FastAPI:
     app.add_exception_handler(ProgrammingError, database_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> dict[str, str]:
+        return {
+            "status": "ok",
+            "service": settings.APP_NAME,
+            "api_prefix": settings.API_V1_PREFIX,
+        }
 
     return app
 

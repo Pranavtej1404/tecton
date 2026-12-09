@@ -13,6 +13,8 @@ export interface AdminUser {
 export interface AdminLoginResponse {
   admin: AdminUser;
   expires_at: string;
+  access_token?: string;
+  token_type?: string;
 }
 
 export interface AdminBookingItem {

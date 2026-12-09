@@ -1,5 +1,5 @@
 import { env } from '@/config/env';
-import { ApiError, apiRequest } from '@/services/apiClient';
+import { ApiError, apiRequest, getAdminAccessToken } from '@/services/apiClient';
 import type {
   AdminBookingItem,
   AdminCalendarResponse,
@@ -98,7 +98,11 @@ export async function downloadAdminBookingsCsv(
   filters: AdminBookingsFilterParams = {},
 ): Promise<void> {
   const url = `${env.apiBaseUrl}/admin/bookings/export.csv${buildBookingQueryString(filters)}`;
-  const response = await fetch(url, { credentials: 'include' });
+  const adminToken = getAdminAccessToken();
+  const response = await fetch(url, {
+    credentials: 'include',
+    headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
+  });
   if (!response.ok) {
     throw new ApiError('Failed to export bookings CSV.', response.status);
   }

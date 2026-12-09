@@ -31,7 +31,7 @@ def admin_login(
         value=token,
         httponly=True,
         secure=settings.APP_ENV == "production",
-        samesite="lax",
+        samesite=settings.effective_cookie_samesite,
         max_age=settings.ADMIN_JWT_EXPIRE_MINUTES * 60,
         path="/",
     )
@@ -45,13 +45,21 @@ def admin_login(
             is_active=admin.is_active,
         ),
         expires_at=expires_at,
+        access_token=token,
+        token_type="bearer",
     )
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)
 def admin_logout(response: Response) -> dict[str, str]:
     """Clear the admin session cookie."""
-    response.delete_cookie(key=settings.ADMIN_COOKIE_NAME, path="/")
+    response.delete_cookie(
+        key=settings.ADMIN_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=settings.APP_ENV == "production",
+        samesite=settings.effective_cookie_samesite,
+    )
     return {"status": "logged_out"}
 
 

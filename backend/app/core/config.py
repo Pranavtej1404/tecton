@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: str | list[str] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
+    BACKEND_CORS_ORIGIN_REGEX: str = ""
 
     # PostgreSQL URL is required in real environments; safe non-secret local example fallback for config boot
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/tecton_turf"
@@ -33,6 +34,14 @@ class Settings(BaseSettings):
     ADMIN_JWT_ALGORITHM: str = "HS256"
     ADMIN_JWT_EXPIRE_MINUTES: int = 480
     ADMIN_COOKIE_NAME: str = "tecton_admin_session"
+    ADMIN_COOKIE_SAMESITE: Literal["lax", "strict", "none"] | None = None
+
+    @property
+    def effective_cookie_samesite(self) -> Literal["lax", "strict", "none"]:
+        """Use SameSite=None over HTTPS in production for cross-domain frontends."""
+        if self.ADMIN_COOKIE_SAMESITE is not None:
+            return self.ADMIN_COOKIE_SAMESITE
+        return "none" if self.APP_ENV == "production" else "lax"
 
     # Booking policy defaults
     APP_TIMEZONE: str = "Asia/Kolkata"
@@ -73,9 +82,9 @@ class Settings(BaseSettings):
     @classmethod
     def parse_cors_origins(cls, value: object) -> list[str]:
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip().rstrip("/")]
         if isinstance(value, list):
-            return [str(origin).strip() for origin in value if str(origin).strip()]
+            return [str(origin).strip().rstrip("/") for origin in value if str(origin).strip().rstrip("/")]
         return []
 
 

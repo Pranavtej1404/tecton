@@ -83,7 +83,18 @@ server {
     }
 }
 ```
-Static hosts such as Netlify or Cloudflare Pages can also use the included [frontend/public/_redirects](../frontend/public/_redirects) file (`/* /index.html 200`).
+Static hosts such as Netlify or Cloudflare Pages can also use the included [frontend/public/_redirects](../frontend/public/_redirects) file (`/* /index.html 200`), while Vercel uses [frontend/vercel.json](../frontend/vercel.json) to rewrite SPA routes to `/index.html`.
+
+### Vercel + Render + Supabase Split Deployment Checklist
+- **Render (`backend`):**
+  - Set `BACKEND_CORS_ORIGINS=https://turf.thetectongroup.com` (comma-separated without trailing slashes, though trailing slashes are normalized automatically).
+  - Optionally set `BACKEND_CORS_ORIGIN_REGEX=https://.*\.vercel\.app` if you also want Vercel preview deployments to connect.
+  - Set `ADMIN_JWT_SECRET` to a 64-character random hex string (never leave a placeholder).
+  - Run `alembic upgrade head` and `python -m app.cli seed-admin --allow-production` against Supabase when initializing a fresh database.
+  - Note: in `APP_ENV=production`, admin login sets `SameSite=None; Secure` cookies **and** returns a signed Bearer `access_token` so cross-origin admin sessions work even when browsers restrict third-party cookies.
+- **Vercel (`frontend`):**
+  - Root Directory: `frontend`
+  - Set `VITE_API_BASE_URL=https://tectonbackend.onrender.com/api/v1` (origin-only `https://tectonbackend.onrender.com` is also normalized automatically to `/api/v1`).
 
 ---
 

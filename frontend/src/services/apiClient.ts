@@ -23,17 +23,46 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   timeoutMs?: number;
 }
 
+const ADMIN_TOKEN_STORAGE_KEY = 'tecton_admin_token';
+let memoryAdminToken: string | null = null;
+
+export function getAdminAccessToken(): string | null {
+  if (memoryAdminToken) return memoryAdminToken;
+  try {
+    const stored = window.sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    memoryAdminToken = stored;
+    return stored;
+  } catch {
+    return memoryAdminToken;
+  }
+}
+
+export function setAdminAccessToken(token: string | null): void {
+  memoryAdminToken = token;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
+
 /**
  * Shared HTTP client configured against VITE_API_BASE_URL.
- * Sends credentials by default so future cookie-based auth works seamlessly.
+ * Sends credentials and optional Bearer token for cross-origin admin sessions.
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, headers, timeoutMs = 10000, ...rest } = options;
+  const { body, headers, timeoutMs = 45000, ...rest } = options;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${env.apiBaseUrl}${normalizedPath}`;
+  const isAdminPath = normalizedPath.startsWith('/admin');
+  const adminToken = isAdminPath ? getAdminAccessToken() : null;
 
   try {
     const response = await fetch(url, {
@@ -42,6 +71,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       signal: controller.signal,
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -52,6 +82,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     const data = isJson ? await response.json() : await response.text();
 
     if (!response.ok) {
+      if (response.status === 401 && isAdminPath && !normalizedPath.startsWith('/admin/auth/login')) {
+        setAdminAccessToken(null);
+      }
       const errorPayload = (isJson ? data : undefined) as ApiErrorPayload | undefined;
       const message = errorPayload?.detail || `Request failed with status ${response.status}`;
       throw new ApiError(message, response.status, errorPayload?.code, data);

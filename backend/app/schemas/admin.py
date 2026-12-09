@@ -24,6 +24,8 @@ class AdminUserResponse(BaseModel):
 class AdminLoginResponse(BaseModel):
     admin: AdminUserResponse
     expires_at: datetime
+    access_token: str
+    token_type: str = "bearer"
 
 
 class AdminBookingItem(BaseModel):

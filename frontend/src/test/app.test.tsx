@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '@/App';
 import { ImageFrame } from '@/components/ui/ImageFrame';
+import { normalizeApiBaseUrl } from '@/config/env';
+import { getAdminAccessToken, setAdminAccessToken } from '@/services/apiClient';
 import { summarizeSelectedSlots, toggleContiguousSlot } from '@/utils/slots';
 
 const mockFetch = vi.fn();
@@ -72,6 +74,7 @@ const SAMPLE_AVAILABILITY = {
 
 beforeEach(() => {
   mockFetch.mockReset();
+  setAdminAccessToken(null);
 });
 
 describe('Slot contiguous rules & UI fallbacks', () => {
@@ -346,5 +349,74 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
     await waitFor(() => {
       expect((screen.getByLabelText(/Temp Lock Duration/i) as HTMLInputElement).value).toBe('10');
     });
+  });
+
+  it('normalizes origin-only VITE_API_BASE_URL and sends Bearer token after admin login', async () => {
+    expect(normalizeApiBaseUrl(undefined)).toBe('/api/v1');
+    expect(normalizeApiBaseUrl('/api/v1/')).toBe('/api/v1');
+    expect(normalizeApiBaseUrl('https://tectonbackend.onrender.com')).toBe(
+      'https://tectonbackend.onrender.com/api/v1',
+    );
+    expect(normalizeApiBaseUrl('https://tectonbackend.onrender.com/')).toBe(
+      'https://tectonbackend.onrender.com/api/v1',
+    );
+    expect(normalizeApiBaseUrl('https://tectonbackend.onrender.com/api/v1/')).toBe(
+      'https://tectonbackend.onrender.com/api/v1',
+    );
+
+    const user = userEvent.setup();
+    mockFetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/admin/auth/me')) {
+        const authHeader = (init?.headers as Record<string, string> | undefined)?.Authorization;
+        if (authHeader === 'Bearer jwt-test-token') {
+          return jsonResponse({
+            id: 'adm-1',
+            username: 'admin',
+            email: 'admin@tecton.local',
+            full_name: 'Secretary',
+            is_active: true,
+          });
+        }
+        return jsonResponse({ detail: 'Unauthorized' }, 401);
+      }
+      if (url.includes('/admin/auth/login')) {
+        return jsonResponse({
+          admin: {
+            id: 'adm-1',
+            username: 'admin',
+            email: 'admin@tecton.local',
+            full_name: 'Secretary',
+            is_active: true,
+          },
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+          access_token: 'jwt-test-token',
+          token_type: 'bearer',
+        });
+      }
+      if (url.includes('/admin/dashboard')) {
+        const authHeader = (init?.headers as Record<string, string> | undefined)?.Authorization;
+        expect(authHeader).toBe('Bearer jwt-test-token');
+        return jsonResponse({
+          date: '2026-12-10',
+          todays_bookings_count: 0,
+          upcoming_bookings_count: 0,
+          available_slots_count: 17,
+          blocked_slots_count: 0,
+          cancelled_today_count: 0,
+          todays_schedule: [],
+          recent_activity: [],
+        });
+      }
+      return jsonResponse([]);
+    });
+
+    renderAtRoute('/admin/login');
+    await user.type(await screen.findByLabelText(/Username or Email/i), 'admin');
+    await user.type(screen.getByLabelText(/^Password/i), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: /Login to Operations/i }));
+
+    expect(await screen.findByRole('heading', { name: /Operational Overview/i })).toBeInTheDocument();
+    expect(getAdminAccessToken()).toBe('jwt-test-token');
   });
 });
