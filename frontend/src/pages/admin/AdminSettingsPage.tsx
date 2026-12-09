@@ -37,6 +37,9 @@ export function AdminSettingsPage() {
   const settingsQuery = useQuery({
     queryKey: ['admin', 'settings'],
     queryFn: fetchAdminSettings,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 
   const {

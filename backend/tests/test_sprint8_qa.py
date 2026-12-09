@@ -364,3 +364,120 @@ def test_cors_normalizes_trailing_slash_and_supports_bearer_admin_auth(
             assert me_resp.json()["username"] == "testadmin"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_no_show_release_slots_and_calendar_future_range(api_client) -> None:
+    _login_admin(api_client)
+    target = _future_date(5)
+
+    # 1. Create booking and mark it no_show
+    manual = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/bookings/manual",
+        json={
+            "customer_name": "No-Show Player",
+            "mobile_number": "9820155511",
+            "date": target.isoformat(),
+            "hours": [18],
+        },
+    )
+    assert manual.status_code == 201
+    code = manual.json()["booking_code"]
+    assert manual.json()["slots_active"] is True
+
+    no_show_resp = api_client.patch(
+        f"{settings.API_V1_PREFIX}/admin/bookings/{code}/status",
+        json={"status": "no_show"},
+    )
+    assert no_show_resp.status_code == 200
+    assert no_show_resp.json()["status"] == "no_show"
+    assert no_show_resp.json()["slots_active"] is True
+
+    # Release the no-show slot so another player can book it
+    release_resp = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/bookings/{code}/release-slots",
+        json={"reason": "Freed after 15m grace"},
+    )
+    assert release_resp.status_code == 200
+    assert release_resp.json()["status"] == "no_show"
+    assert release_resp.json()["slots_active"] is False
+
+    cal_resp = api_client.get(
+        f"{settings.API_V1_PREFIX}/admin/calendar",
+        params={"date": target.isoformat()},
+    )
+    assert cal_resp.status_code == 200
+    cal_slot_18 = next(s for s in cal_resp.json()["slots"] if s["hour"] == 18)
+    assert cal_slot_18["state"] == "cancelled_open"
+
+    # Public availability is open and another guest can book hour 18
+    avail = api_client.get(
+        f"{settings.API_V1_PREFIX}/public/slots/availability",
+        params={"date": target.isoformat()},
+    )
+    assert avail.status_code == 200
+    pub_slot_18 = next(s for s in avail.json()["slots"] if s["hour"] == 18)
+    assert pub_slot_18["state"] == "available"
+    assert pub_slot_18["is_selectable"] is True
+
+    lock = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={"date": target.isoformat(), "hours": [18]},
+    )
+    assert lock.status_code == 201
+    rebooked = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock.json()["lock_group_id"],
+            "lock_token": lock.json()["lock_token"],
+            "mobile_number": "9820155522",
+        },
+    )
+    assert rebooked.status_code == 201
+
+    # 2. Multi-day future range block fails atomically if any day has a confirmed booking
+    range_start = target
+    range_end = target + timedelta(days=2)
+    conflict_range = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/calendar/block",
+        json={
+            "date": range_start.isoformat(),
+            "end_date": range_end.isoformat(),
+            "hours": [18],
+            "reason": "Maintenance",
+        },
+    )
+    assert conflict_range.status_code == 409
+
+    # Block hour 14 across 3 future days, then unblock
+    ok_range = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/calendar/block",
+        json={
+            "date": range_start.isoformat(),
+            "end_date": range_end.isoformat(),
+            "hours": [14],
+            "reason": "Surface brushing",
+        },
+    )
+    assert ok_range.status_code == 200
+    assert ok_range.json()["end_date"] == range_end.isoformat()
+
+    day3_cal = api_client.get(
+        f"{settings.API_V1_PREFIX}/admin/calendar",
+        params={"date": range_end.isoformat()},
+    )
+    assert next(s for s in day3_cal.json()["slots"] if s["hour"] == 14)["state"] == "blocked"
+
+    unblock_range = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/calendar/unblock",
+        json={
+            "date": range_start.isoformat(),
+            "end_date": range_end.isoformat(),
+            "hours": [14],
+        },
+    )
+    assert unblock_range.status_code == 200
+    day3_after = api_client.get(
+        f"{settings.API_V1_PREFIX}/admin/calendar",
+        params={"date": range_end.isoformat()},
+    )
+    assert next(s for s in day3_after.json()["slots"] if s["hour"] == 14)["state"] == "available"

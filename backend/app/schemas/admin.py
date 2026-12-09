@@ -41,6 +41,7 @@ class AdminBookingItem(BaseModel):
     slot_count: int
     status: BookingStatusLiteral
     source: BookingSourceLiteral
+    slots_active: bool = True
     cancellation_reason: str | None = None
     cancelled_at: datetime | None = None
     created_at: datetime
@@ -63,6 +64,10 @@ class AdminCancelBookingRequest(BaseModel):
     override_cutoff: bool = True
 
 
+class AdminReleaseSlotsRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=255)
+
+
 class AdminCalendarSlotItem(BaseModel):
     hour: int
     label: str
@@ -80,8 +85,17 @@ class AdminCalendarResponse(BaseModel):
 
 class AdminBlockSlotsRequest(BaseModel):
     date: date
+    end_date: date | None = None
     hours: list[int] = Field(..., min_length=1, max_length=24)
     reason: str | None = Field(default=None, max_length=255)
+
+    @field_validator("end_date")
+    @classmethod
+    def end_date_not_before_start(cls, v: date | None, info) -> date | None:
+        start = info.data.get("date")
+        if v is not None and start is not None and v < start:
+            raise ValueError("End date cannot be earlier than start date.")
+        return v
 
 
 class AdminActivityResponse(BaseModel):

@@ -310,7 +310,7 @@ def get_admin_calendar(db: Session, target_date: date) -> AdminCalendarResponse:
             .where(
                 BookingSlot.slot_date == target_date,
                 BookingSlot.is_active.is_(False),
-                Booking.status == "cancelled",
+                Booking.status.in_(["cancelled", "expired", "no_show"]),
             )
         ).all()
     )
@@ -369,7 +369,7 @@ def get_admin_calendar(db: Session, target_date: date) -> AdminCalendarResponse:
                     hour=hour,
                     label=format_hour_range(hour, hour + 1),
                     state="cancelled_open",
-                    note="Previously cancelled; open for booking",
+                    note="Previously cancelled/released; open for booking",
                 )
             )
         else:

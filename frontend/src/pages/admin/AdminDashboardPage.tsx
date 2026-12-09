@@ -12,6 +12,10 @@ export function AdminDashboardPage() {
   const dashboardQuery = useQuery({
     queryKey: ['admin', 'dashboard'],
     queryFn: fetchAdminDashboard,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 
   return (

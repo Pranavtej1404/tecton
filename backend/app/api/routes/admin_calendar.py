@@ -36,8 +36,12 @@ def block_slots(
         payload.hours,
         payload.reason,
         admin_id=admin.id,
+        end_date=payload.end_date,
     )
-    return {"date": payload.date.isoformat(), "blocked_hours": blocked}
+    res: dict[str, object] = {"date": payload.date.isoformat(), "blocked_hours": blocked}
+    if payload.end_date is not None and payload.end_date > payload.date:
+        res["end_date"] = payload.end_date.isoformat()
+    return res
 
 
 @router.post("/unblock")
@@ -52,5 +56,9 @@ def unblock_slots(
         payload.date,
         payload.hours,
         admin_id=admin.id,
+        end_date=payload.end_date,
     )
-    return {"date": payload.date.isoformat(), "unblocked_hours": unblocked}
+    res: dict[str, object] = {"date": payload.date.isoformat(), "unblocked_hours": unblocked}
+    if payload.end_date is not None and payload.end_date > payload.date:
+        res["end_date"] = payload.end_date.isoformat()
+    return res

@@ -419,4 +419,115 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
     expect(await screen.findByRole('heading', { name: /Operational Overview/i })).toBeInTheDocument();
     expect(getAdminAccessToken()).toBe('jwt-test-token');
   });
+
+  it('allows freeing a no_show booking slot and selecting future calendar ranges', async () => {
+    const user = userEvent.setup();
+    let calendarCalls = 0;
+
+    mockFetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/admin/auth/me')) {
+        return jsonResponse({
+          id: 'adm-1',
+          username: 'pranavtej',
+          email: 'npranavtej@gmail.com',
+          full_name: 'Pranav Tej',
+          is_active: true,
+        });
+      }
+      if (url.includes('/release-slots') && init?.method === 'POST') {
+        return jsonResponse({
+          id: 'b-ns',
+          booking_code: 'TT-20261214-FB81BD',
+          customer_name: 'Guest Player',
+          mobile_number: '9820144821',
+          date: '2026-12-14',
+          start_hour: 11,
+          end_hour: 12,
+          start_time: '11:00',
+          end_time: '12:00',
+          slot_count: 1,
+          status: 'no_show',
+          source: 'online',
+          slots_active: false,
+          cancellation_reason: 'No-show slot released for re-booking',
+          cancelled_at: null,
+          created_at: new Date().toISOString(),
+        });
+      }
+      if (url.includes('/admin/bookings')) {
+        return jsonResponse([
+          {
+            id: 'b-ns',
+            booking_code: 'TT-20261214-FB81BD',
+            customer_name: 'Guest Player',
+            mobile_number: '9820144821',
+            date: '2026-12-14',
+            start_hour: 11,
+            end_hour: 12,
+            start_time: '11:00',
+            end_time: '12:00',
+            slot_count: 1,
+            status: 'no_show',
+            source: 'online',
+            slots_active: true,
+            cancellation_reason: null,
+            cancelled_at: null,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
+      if (url.includes('/admin/calendar/block') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body));
+        expect(body.reason).toBe('Scheduled maintenance');
+        expect(body.end_date).toBe('2026-12-15');
+        return jsonResponse({
+          date: body.date,
+          end_date: body.end_date,
+          blocked_hours: body.hours,
+        });
+      }
+      if (url.includes('/admin/calendar')) {
+        calendarCalls += 1;
+        return jsonResponse({
+          date: '2026-12-10',
+          is_operating_day: true,
+          slots: [
+            {
+              hour: 11,
+              label: '11:00 – 12:00',
+              state: 'available',
+              booking_code: null,
+              customer_name: null,
+              note: 'Open',
+            },
+          ],
+        });
+      }
+      return jsonResponse([]);
+    });
+
+    const bookingsView = renderAtRoute('/admin/bookings');
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i });
+    await user.click(viewButtons[0]);
+    const freeBtn = await screen.findByRole('button', { name: /Free Slot for Booking/i });
+    await user.click(freeBtn);
+    expect(
+      await screen.findByText(/Other players can now book this window/i),
+    ).toBeInTheDocument();
+    bookingsView.unmount();
+
+    renderAtRoute('/admin/calendar');
+    await screen.findByRole('button', { name: /Tomorrow/i });
+    await user.click(screen.getByRole('button', { name: /Refresh/i }));
+    expect(calendarCalls).toBeGreaterThanOrEqual(2);
+
+    fireEvent.change(screen.getByLabelText(/Through Future Date/i), {
+      target: { value: '2026-12-15' },
+    });
+    await user.type(screen.getByLabelText(/Block Reason/i), 'Scheduled maintenance');
+    await user.click(screen.getByRole('checkbox', { name: /Select/i }));
+    await user.click(screen.getByRole('button', { name: /^Block Selected$/i }));
+    expect(await screen.findByText(/Blocked selected slot\(s\)/i)).toBeInTheDocument();
+  });
 });

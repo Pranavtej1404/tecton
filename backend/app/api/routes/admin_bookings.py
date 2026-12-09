@@ -10,6 +10,7 @@ from app.schemas.admin import (
     AdminBookingItem,
     AdminCancelBookingRequest,
     AdminManualBookingRequest,
+    AdminReleaseSlotsRequest,
     AdminStatusUpdateRequest,
 )
 from app.services.admin_service import (
@@ -17,6 +18,7 @@ from app.services.admin_service import (
     export_bookings_csv,
     get_admin_booking_detail,
     list_admin_bookings,
+    release_admin_booking_slots,
     to_admin_booking_item,
     update_admin_booking_status,
 )
@@ -120,5 +122,21 @@ def post_admin_cancel_booking(
         booking_id_or_code,
         payload.reason,
         payload.override_cutoff,
+        admin_id=admin.id,
+    )
+
+
+@router.post("/{booking_id_or_code}/release-slots", response_model=AdminBookingItem)
+def post_admin_release_booking_slots(
+    booking_id_or_code: str,
+    payload: AdminReleaseSlotsRequest,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBookingItem:
+    """Release reserved slots for a no-show booking so other guests can book them."""
+    return release_admin_booking_slots(
+        db,
+        booking_id_or_code,
+        payload.reason,
         admin_id=admin.id,
     )

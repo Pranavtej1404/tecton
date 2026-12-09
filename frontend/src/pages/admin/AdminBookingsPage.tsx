@@ -26,6 +26,7 @@ import {
   downloadAdminBookingsCsv,
   fetchAdminBookings,
   fetchAdminCalendar,
+  releaseAdminBookingSlots,
   updateAdminBookingStatus,
 } from '@/services/adminApi';
 import { ApiError } from '@/services/apiClient';
@@ -73,12 +74,18 @@ export function AdminBookingsPage() {
   const bookingsQuery = useQuery({
     queryKey: ['admin', 'bookings', filterParams],
     queryFn: () => fetchAdminBookings(filterParams),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 
   const manualCalendarQuery = useQuery({
     queryKey: ['admin', 'calendar', manualDate],
     queryFn: () => fetchAdminCalendar(manualDate),
     enabled: manualModalOpen,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const manualBookingMutation = useMutation({
@@ -144,6 +151,28 @@ export function AdminBookingsPage() {
       setFeedback({
         tone: 'error',
         text: err instanceof ApiError ? err.message : 'Failed to cancel booking.',
+      });
+    },
+  });
+
+  const releaseSlotsMutation = useMutation({
+    mutationFn: ({ idOrCode }: { idOrCode: string }) =>
+      releaseAdminBookingSlots(idOrCode, { reason: 'No-show slot released for re-booking' }),
+    onSuccess: (updated) => {
+      setSelectedBooking(updated);
+      setFeedback({
+        tone: 'success',
+        text: `Freed slot(s) for ${updated.booking_code} (${updated.start_time}–${updated.end_time}). Other players can now book this window.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+      queryClient.invalidateQueries({ queryKey: ['public', 'availability', updated.date] });
+    },
+    onError: (err) => {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to free slot for booking.',
       });
     },
   });
@@ -400,7 +429,14 @@ export function AdminBookingsPage() {
                         {b.slot_count === 1 ? '1 Hr' : `${b.slot_count} Hrs`}
                       </td>
                       <td className="px-4 py-3">
-                        <StatusBadge tone={b.status} />
+                        <StatusBadge
+                          tone={b.status}
+                          label={
+                            b.status === 'no_show' && b.slots_active === false
+                              ? 'No-show · Freed'
+                              : undefined
+                          }
+                        />
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge tone={b.source} />
@@ -425,7 +461,14 @@ export function AdminBookingsPage() {
                 <Card key={b.id} className="p-4 flex flex-col gap-2.5">
                   <div className="flex justify-between items-center border-b border-boundary-sand pb-2 gap-2">
                     <span className="font-mono text-mono-md font-bold">{b.booking_code}</span>
-                    <StatusBadge tone={b.status} />
+                    <StatusBadge
+                      tone={b.status}
+                      label={
+                        b.status === 'no_show' && b.slots_active === false
+                          ? 'No-show · Freed'
+                          : undefined
+                      }
+                    />
                   </div>
                   <div className="text-body-sm flex justify-between gap-2">
                     <span>
@@ -637,6 +680,51 @@ export function AdminBookingsPage() {
                     Cancel Booking
                   </Button>
                 </div>
+              ) : selectedBooking.status === 'no_show' ? (
+                selectedBooking.slots_active !== false ? (
+                  <div className="flex flex-col gap-2.5">
+                    <InlineAlert tone="warning">
+                      This slot is currently held by the no-show booking. Free the slot so other
+                      players can book this time window.
+                    </InlineAlert>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="primary"
+                        loading={releaseSlotsMutation.isPending}
+                        onClick={() =>
+                          releaseSlotsMutation.mutate({ idOrCode: selectedBooking.booking_code })
+                        }
+                      >
+                        Free Slot for Booking
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        loading={statusMutation.isPending}
+                        onClick={() =>
+                          statusMutation.mutate({
+                            idOrCode: selectedBooking.booking_code,
+                            status: 'completed',
+                          })
+                        }
+                      >
+                        Mark Completed
+                      </Button>
+                      <Button
+                        variant="danger"
+                        loading={cancelMutation.isPending}
+                        onClick={() =>
+                          cancelMutation.mutate({ idOrCode: selectedBooking.booking_code })
+                        }
+                      >
+                        Cancel Booking
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <InlineAlert tone="success">
+                    Slot(s) for this no-show booking have been freed and are open for new bookings.
+                  </InlineAlert>
+                )
               ) : (
                 <span className="font-body text-body-sm text-secondary-ink">
                   No transitions available for {selectedBooking.status} bookings.

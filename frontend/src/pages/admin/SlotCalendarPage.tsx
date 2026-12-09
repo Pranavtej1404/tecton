@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { SlotLegend } from '@/components/booking/SlotLegend';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -32,11 +33,31 @@ function todayIsoKolkata(): string {
   }).format(new Date());
 }
 
+function addDaysIso(isoDate: string, delta: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + delta));
+  return dt.toISOString().slice(0, 10);
+}
+
+function formatShortChipDate(isoDate: string, todayIso: string): string {
+  if (isoDate === todayIso) return 'Today';
+  if (isoDate === addDaysIso(todayIso, 1)) return 'Tomorrow';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 export function SlotCalendarPage() {
   const queryClient = useQueryClient();
-  const initialDate = useMemo(() => todayIsoKolkata(), []);
+  const todayIso = useMemo(() => todayIsoKolkata(), []);
 
-  const [selectedDate, setSelectedDate] = useState(initialDate);
+  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [endDate, setEndDate] = useState('');
+  const [blockReason, setBlockReason] = useState('');
   const [checkedHours, setCheckedHours] = useState<number[]>([]);
   const [notice, setNotice] = useState<{
     tone: 'success' | 'error' | 'warning';
@@ -44,22 +65,36 @@ export function SlotCalendarPage() {
   } | null>(null);
   const [detailBooking, setDetailBooking] = useState<AdminBookingItem | null>(null);
 
+  const upcomingDates = useMemo(
+    () => Array.from({ length: 7 }, (_, idx) => addDaysIso(todayIso, idx)),
+    [todayIso],
+  );
+
   const calendarQuery = useQuery({
     queryKey: ['admin', 'calendar', selectedDate],
     queryFn: () => fetchAdminCalendar(selectedDate),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 
   const blockMutation = useMutation({
     mutationFn: blockAdminSlots,
     onSuccess: (res) => {
       setCheckedHours([]);
+      const rangeText =
+        res.end_date && res.end_date > res.date
+          ? `${formatDisplayDate(res.date)} – ${formatDisplayDate(res.end_date)}`
+          : formatDisplayDate(res.date);
       setNotice({
         tone: 'success',
-        text: `Blocked ${res.blocked_hours.length} slot(s) on ${formatDisplayDate(selectedDate)}.`,
+        text: `Blocked selected slot(s) for ${rangeText}.`,
       });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', selectedDate] });
+      setEndDate('');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['public', 'availability', selectedDate] });
+      queryClient.invalidateQueries({ queryKey: ['public', 'availability'] });
     },
     onError: (err) => {
       setNotice({
@@ -73,13 +108,18 @@ export function SlotCalendarPage() {
     mutationFn: unblockAdminSlots,
     onSuccess: (res) => {
       setCheckedHours([]);
+      const rangeText =
+        res.end_date && res.end_date > res.date
+          ? `${formatDisplayDate(res.date)} – ${formatDisplayDate(res.end_date)}`
+          : formatDisplayDate(res.date);
       setNotice({
         tone: 'success',
-        text: `Restored ${res.unblocked_hours.length} slot(s) to Available.`,
+        text: `Restored blocked slot(s) to Available for ${rangeText}.`,
       });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar', selectedDate] });
+      setEndDate('');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['public', 'availability', selectedDate] });
+      queryClient.invalidateQueries({ queryKey: ['public', 'availability'] });
     },
     onError: (err) => {
       setNotice({
@@ -88,6 +128,15 @@ export function SlotCalendarPage() {
       });
     },
   });
+
+  const selectDate = (nextDate: string) => {
+    setSelectedDate(nextDate);
+    if (endDate && endDate < nextDate) {
+      setEndDate('');
+    }
+    setCheckedHours([]);
+    setNotice(null);
+  };
 
   const toggleHour = (hour: number) => {
     setCheckedHours((prev) =>
@@ -100,22 +149,39 @@ export function SlotCalendarPage() {
       setNotice({ tone: 'warning', text: 'Select at least one slot to block.' });
       return;
     }
-    blockMutation.mutate({ date: selectedDate, hours: checkedHours });
+    if (endDate && endDate < selectedDate) {
+      setNotice({ tone: 'warning', text: 'Through date cannot be earlier than the selected date.' });
+      return;
+    }
+    blockMutation.mutate({
+      date: selectedDate,
+      end_date: endDate && endDate > selectedDate ? endDate : undefined,
+      hours: checkedHours,
+      reason: blockReason.trim() || undefined,
+    });
   };
 
   const handleUnblockSelected = () => {
     const slots = calendarQuery.data?.slots ?? [];
-    const blockedOnly = checkedHours.filter(
-      (h) => slots.find((s) => s.hour === h)?.state === 'blocked',
-    );
-    if (blockedOnly.length === 0) {
+    const hasRange = Boolean(endDate && endDate > selectedDate);
+    const targetHours = hasRange
+      ? checkedHours
+      : checkedHours.filter((h) => slots.find((s) => s.hour === h)?.state === 'blocked');
+
+    if (targetHours.length === 0) {
       setNotice({
         tone: 'warning',
-        text: 'Select one or more Admin Blocked slots to unblock.',
+        text: hasRange
+          ? 'Select one or more hours to unblock across the selected date range.'
+          : 'Select one or more Admin Blocked slots to unblock.',
       });
       return;
     }
-    unblockMutation.mutate({ date: selectedDate, hours: blockedOnly });
+    unblockMutation.mutate({
+      date: selectedDate,
+      end_date: hasRange ? endDate : undefined,
+      hours: targetHours,
+    });
   };
 
   const handleViewBooking = async (bookingCode: string | null) => {
@@ -133,34 +199,148 @@ export function SlotCalendarPage() {
   };
 
   const slots = calendarQuery.data?.slots ?? [];
+  const counts = useMemo(() => {
+    return slots.reduce(
+      (acc, slot) => {
+        if (slot.state === 'available' || slot.state === 'cancelled_open') acc.open += 1;
+        else if (slot.state === 'booked') acc.booked += 1;
+        else if (slot.state === 'blocked') acc.blocked += 1;
+        else if (slot.state === 'locked') acc.locked += 1;
+        return acc;
+      },
+      { open: 0, booked: 0, blocked: 0, locked: 0 },
+    );
+  }, [slots]);
 
   return (
     <AdminLayout>
       <div className="max-w-[1180px] flex flex-col gap-5 md:gap-6">
-        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-boundary-sand pb-5">
+        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-boundary-sand pb-5">
           <div>
             <span className="font-label text-label-sm md:text-label-md uppercase tracking-widest text-on-turf-sage">
-              Visual Availability Grid
+              Live DB Availability Grid · {formatDisplayDate(selectedDate)}
             </span>
             <h1 className="font-display text-display-xl-mobile md:text-display-lg uppercase text-on-turf-sage mt-1">
               Slot Calendar.
             </h1>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 md:gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              aria-label="Previous day"
+              onClick={() => selectDate(addDaysIso(selectedDate, -1))}
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            </Button>
             <Input
               type="date"
               mono
               aria-label="Select calendar date"
-              className="sm:w-44"
+              className="w-44"
               value={selectedDate}
               onChange={(e) => {
-                setSelectedDate(e.target.value);
-                setCheckedHours([]);
-                setNotice(null);
+                if (e.target.value) selectDate(e.target.value);
               }}
             />
-            <div className="grid grid-cols-2 sm:flex gap-2.5">
+            <Button
+              variant="secondary"
+              size="md"
+              aria-label="Next day"
+              onClick={() => selectDate(addDaysIso(selectedDate, 1))}
+            >
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              leftIcon={
+                <RefreshCw
+                  className={`w-4 h-4 ${calendarQuery.isFetching ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+              }
+              onClick={() => calendarQuery.refetch()}
+              disabled={calendarQuery.isFetching}
+            >
+              Refresh
+            </Button>
+          </div>
+        </header>
+
+        {/* Quick Future Date Selector */}
+        <Card className="p-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-label text-label-sm uppercase tracking-wider text-secondary-ink">
+                Future Date Quick Select
+              </span>
+              {calendarQuery.data && (
+                <span className="font-mono text-mono-sm text-secondary-ink">
+                  {calendarQuery.data.is_operating_day ? 'Operating Day' : 'Closed Day'} ·{' '}
+                  {counts.open} Open · {counts.booked} Booked · {counts.blocked} Blocked
+                  {counts.locked > 0 ? ` · ${counts.locked} Locked` : ''}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {upcomingDates.map((iso) => {
+                const active = iso === selectedDate;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => selectDate(iso)}
+                    className={`min-h-[38px] px-3 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-wider border transition-colors ${
+                      active
+                        ? 'bg-deep-pitch text-on-deep-pitch border-deep-pitch'
+                        : 'bg-muted-beige text-deep-pitch border-boundary-sand hover:bg-warm-beige'
+                    }`}
+                  >
+                    {formatShortChipDate(iso, todayIso)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Range & Action Controls */}
+          <div className="pt-3 border-t border-boundary-sand grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="md:col-span-3 flex flex-col gap-1">
+              <label
+                htmlFor="calendar-end-date"
+                className="font-label text-label-sm uppercase text-secondary-ink"
+              >
+                Through Future Date (Optional)
+              </label>
+              <Input
+                id="calendar-end-date"
+                type="date"
+                mono
+                min={selectedDate}
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
+
+            <div className="md:col-span-4 flex flex-col gap-1">
+              <label
+                htmlFor="calendar-block-reason"
+                className="font-label text-label-sm uppercase text-secondary-ink"
+              >
+                Block Reason (Optional)
+              </label>
+              <Input
+                id="calendar-block-reason"
+                type="text"
+                placeholder="Scheduled maintenance"
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value)}
+              />
+            </div>
+
+            <div className="md:col-span-5 grid grid-cols-2 gap-2.5">
               <Button
                 variant="primary"
                 loading={blockMutation.isPending}
@@ -177,12 +357,12 @@ export function SlotCalendarPage() {
               </Button>
             </div>
           </div>
-        </header>
+        </Card>
 
         <SlotLegend
           showSelected={false}
           showCancelledReleased
-          helperText="Confirmed bookings cannot be silently overwritten."
+          helperText="Confirmed bookings cannot be silently overwritten. Select slots and optionally set a Through Future Date for multi-day blocks."
         />
 
         {notice && (
@@ -192,7 +372,7 @@ export function SlotCalendarPage() {
         )}
 
         {calendarQuery.isLoading ? (
-          <LoadingIndicator label="Loading slot calendar..." />
+          <LoadingIndicator label="Loading slot calendar from database..." />
         ) : calendarQuery.isError ? (
           <ErrorState
             title="Unable to Load Calendar"
@@ -209,6 +389,47 @@ export function SlotCalendarPage() {
           />
         ) : (
           <Card className="divide-y divide-boundary-sand overflow-hidden">
+            <div className="px-4 md:px-6 py-2.5 bg-warm-beige border-b border-boundary-sand flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-mono-sm text-secondary-ink">
+                {checkedHours.length} hour(s) selected
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheckedHours(
+                      slots
+                        .filter((s) => s.state === 'available' || s.state === 'cancelled_open')
+                        .map((s) => s.hour),
+                    )
+                  }
+                  className="font-label text-label-sm uppercase underline text-deep-pitch px-1.5 py-1"
+                >
+                  Select Open
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheckedHours(
+                      slots.filter((s) => s.state === 'blocked').map((s) => s.hour),
+                    )
+                  }
+                  className="font-label text-label-sm uppercase underline text-deep-pitch px-1.5 py-1"
+                >
+                  Select Blocked
+                </button>
+                {checkedHours.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCheckedHours([])}
+                    className="font-label text-label-sm uppercase underline text-cricket-red px-1.5 py-1"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="hidden md:grid grid-cols-12 items-center px-6 py-3.5 bg-muted-beige font-label text-label-sm uppercase text-secondary-ink">
               <div className="col-span-3">1-Hour Window</div>
               <div className="col-span-3">State</div>

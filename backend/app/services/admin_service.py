@@ -1,7 +1,7 @@
 import csv
 import io
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
@@ -43,6 +43,7 @@ def authenticate_admin(db: Session, identifier: str, password: str) -> AdminUser
 
 
 def to_admin_booking_item(booking: Booking) -> AdminBookingItem:
+    slots_active = any(slot.is_active for slot in booking.slots)
     return AdminBookingItem(
         id=str(booking.id),
         booking_code=booking.booking_code,
@@ -56,6 +57,7 @@ def to_admin_booking_item(booking: Booking) -> AdminBookingItem:
         slot_count=booking.slot_count,
         status=booking.status,  # type: ignore[arg-type]
         source=booking.source,  # type: ignore[arg-type]
+        slots_active=slots_active,
         cancellation_reason=booking.cancellation_reason,
         cancelled_at=booking.cancelled_at,
         created_at=booking.created_at,
@@ -69,6 +71,7 @@ def get_dashboard_summary(db: Session) -> AdminDashboardResponse:
 
     todays_bookings = db.scalars(
         select(Booking)
+        .options(selectinload(Booking.slots))
         .where(Booking.booking_date == today, Booking.status.in_(["confirmed", "completed"]))
         .order_by(Booking.start_hour.asc())
     ).all()
@@ -119,7 +122,11 @@ def list_admin_bookings(
     status_filter: str | None = None,
     source_filter: str | None = None,
 ) -> list[AdminBookingItem]:
-    stmt = select(Booking).order_by(Booking.booking_date.desc(), Booking.start_hour.asc())
+    stmt = (
+        select(Booking)
+        .options(selectinload(Booking.slots))
+        .order_by(Booking.booking_date.desc(), Booking.start_hour.asc())
+    )
 
     if target_date is not None:
         stmt = stmt.where(Booking.booking_date == target_date)
@@ -251,6 +258,75 @@ def cancel_admin_booking(
     return to_admin_booking_item(booking)
 
 
+def release_admin_booking_slots(
+    db: Session,
+    booking_id_or_code: str,
+    reason: str | None,
+    *,
+    admin_id: uuid.UUID,
+) -> AdminBookingItem:
+    """Release active reserved slots for a no-show (or confirmed) booking so others can book."""
+    booking = _find_booking(db, booking_id_or_code)
+    if booking.status not in {"no_show", "confirmed"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "detail": f"Cannot release slots for a {booking.status} booking.",
+                "code": "INVALID_STATUS_TRANSITION",
+            },
+        )
+
+    if booking.status == "confirmed":
+        booking.status = "cancelled"
+        booking.cancelled_at = now_utc()
+        booking.cancellation_reason = (
+            reason.strip() if reason and reason.strip() else "Slot released by admin"
+        )
+    elif reason and reason.strip():
+        booking.cancellation_reason = reason.strip()
+
+    released_hours: list[int] = []
+    for slot in booking.slots:
+        if slot.is_active:
+            slot.is_active = False
+            released_hours.append(slot.hour_of_day)
+
+    if released_hours:
+        record_audit_log(
+            db,
+            actor_type="admin",
+            actor_id=str(admin_id),
+            action="booking_slots_released",
+            entity_type="booking",
+            entity_id=booking.booking_code,
+            metadata={
+                "status": booking.status,
+                "released_hours": sorted(released_hours),
+                "reason": reason,
+            },
+        )
+    db.commit()
+    db.refresh(booking)
+    return to_admin_booking_item(booking)
+
+
+def _expand_date_range(start_date: date, end_date: date | None) -> list[date]:
+    if end_date is None or end_date == start_date:
+        return [start_date]
+    if end_date < start_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"detail": "End date cannot be earlier than start date.", "code": "INVALID_DATE_RANGE"},
+        )
+    total_days = (end_date - start_date).days + 1
+    if total_days > 31:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"detail": "Date range cannot exceed 31 days at once.", "code": "DATE_RANGE_TOO_LARGE"},
+        )
+    return [start_date + timedelta(days=offset) for offset in range(total_days)]
+
+
 def block_admin_slots(
     db: Session,
     target_date: date,
@@ -258,6 +334,7 @@ def block_admin_slots(
     reason: str | None,
     *,
     admin_id: uuid.UUID,
+    end_date: date | None = None,
 ) -> list[int]:
     sorted_hours = sorted(set(hours))
     for h in sorted_hours:
@@ -267,82 +344,92 @@ def block_admin_slots(
                 detail={"detail": "Invalid slot hour.", "code": "INVALID_HOUR"},
             )
 
-    acquire_slot_advisory_locks(db, target_date, sorted_hours)
+    dates = _expand_date_range(target_date, end_date)
     release_expired_locks(db)
 
-    # Never silently override a confirmed booking
-    booked_rows = db.execute(
-        select(BookingSlot.hour_of_day, Booking.booking_code)
-        .join(Booking, Booking.id == BookingSlot.booking_id)
-        .where(
-            BookingSlot.slot_date == target_date,
-            BookingSlot.hour_of_day.in_(sorted_hours),
-            BookingSlot.is_active.is_(True),
-        )
-    ).all()
-    if booked_rows:
-        hr, code = booked_rows[0]
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "detail": f"Conflict on {format_hour_range(hr, hr + 1)}: slot holds confirmed booking {code}. Cancel the booking explicitly before blocking.",
-                "code": "BOOKED_SLOT_CONFLICT",
-            },
-        )
+    first_day_newly_blocked: list[int] = []
+    for day in dates:
+        acquire_slot_advisory_locks(db, day, sorted_hours)
 
-    locked_hours = db.scalars(
-        select(SlotLock.hour_of_day).where(
-            SlotLock.slot_date == target_date,
-            SlotLock.hour_of_day.in_(sorted_hours),
-            SlotLock.released_at.is_(None),
-        )
-    ).all()
-    if locked_hours:
-        hr = locked_hours[0]
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "detail": f"Conflict on {format_hour_range(hr, hr + 1)}: slot is temporarily locked during guest checkout.",
-                "code": "LOCKED_SLOT_CONFLICT",
-            },
-        )
-
-    existing_blocked = set(
-        db.scalars(
-            select(BlockedSlot.hour_of_day).where(
-                BlockedSlot.slot_date == target_date,
-                BlockedSlot.hour_of_day.in_(sorted_hours),
-                BlockedSlot.is_active.is_(True),
+        # Never silently override a confirmed booking
+        booked_rows = db.execute(
+            select(BookingSlot.hour_of_day, Booking.booking_code)
+            .join(Booking, Booking.id == BookingSlot.booking_id)
+            .where(
+                BookingSlot.slot_date == day,
+                BookingSlot.hour_of_day.in_(sorted_hours),
+                BookingSlot.is_active.is_(True),
             )
         ).all()
-    )
-
-    newly_blocked: list[int] = []
-    for hr in sorted_hours:
-        if hr not in existing_blocked:
-            db.add(
-                BlockedSlot(
-                    slot_date=target_date,
-                    hour_of_day=hr,
-                    reason=reason.strip() if reason and reason.strip() else "Admin blocked",
-                    is_active=True,
-                    blocked_by_admin_id=admin_id,
-                )
+        if booked_rows:
+            db.rollback()
+            hr, code = booked_rows[0]
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "detail": f"Conflict on {day.isoformat()} {format_hour_range(hr, hr + 1)}: slot holds confirmed booking {code}. Cancel or release the booking explicitly before blocking.",
+                    "code": "BOOKED_SLOT_CONFLICT",
+                },
             )
-            newly_blocked.append(hr)
 
-    if newly_blocked:
-        record_audit_log(
-            db,
-            actor_type="admin",
-            actor_id=str(admin_id),
-            action="slot_block",
-            entity_type="blocked_slot",
-            entity_id=target_date.isoformat(),
-            metadata={"hours": newly_blocked, "reason": reason},
+        locked_hours = db.scalars(
+            select(SlotLock.hour_of_day).where(
+                SlotLock.slot_date == day,
+                SlotLock.hour_of_day.in_(sorted_hours),
+                SlotLock.released_at.is_(None),
+            )
+        ).all()
+        if locked_hours:
+            db.rollback()
+            hr = locked_hours[0]
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "detail": f"Conflict on {day.isoformat()} {format_hour_range(hr, hr + 1)}: slot is temporarily locked during guest checkout.",
+                    "code": "LOCKED_SLOT_CONFLICT",
+                },
+            )
+
+        existing_blocked = set(
+            db.scalars(
+                select(BlockedSlot.hour_of_day).where(
+                    BlockedSlot.slot_date == day,
+                    BlockedSlot.hour_of_day.in_(sorted_hours),
+                    BlockedSlot.is_active.is_(True),
+                )
+            ).all()
         )
+
+        newly_blocked: list[int] = []
+        for hr in sorted_hours:
+            if hr not in existing_blocked:
+                db.add(
+                    BlockedSlot(
+                        slot_date=day,
+                        hour_of_day=hr,
+                        reason=reason.strip() if reason and reason.strip() else "Admin blocked",
+                        is_active=True,
+                        blocked_by_admin_id=admin_id,
+                    )
+                )
+                newly_blocked.append(hr)
+
+        if day == target_date:
+            first_day_newly_blocked = newly_blocked
+
+        if newly_blocked:
+            record_audit_log(
+                db,
+                actor_type="admin",
+                actor_id=str(admin_id),
+                action="slot_block",
+                entity_type="blocked_slot",
+                entity_id=day.isoformat(),
+                metadata={"hours": newly_blocked, "reason": reason},
+            )
+
     db.commit()
-    return newly_blocked
+    return first_day_newly_blocked
 
 
 def unblock_admin_slots(
@@ -351,33 +438,42 @@ def unblock_admin_slots(
     hours: list[int],
     *,
     admin_id: uuid.UUID,
+    end_date: date | None = None,
 ) -> list[int]:
     sorted_hours = sorted(set(hours))
-    rows = db.scalars(
-        select(BlockedSlot).where(
-            BlockedSlot.slot_date == target_date,
-            BlockedSlot.hour_of_day.in_(sorted_hours),
-            BlockedSlot.is_active.is_(True),
-        )
-    ).all()
+    dates = _expand_date_range(target_date, end_date)
+    first_day_unblocked: list[int] = []
 
-    unblocked: list[int] = []
-    for row in rows:
-        row.is_active = False
-        unblocked.append(row.hour_of_day)
+    for day in dates:
+        rows = db.scalars(
+            select(BlockedSlot).where(
+                BlockedSlot.slot_date == day,
+                BlockedSlot.hour_of_day.in_(sorted_hours),
+                BlockedSlot.is_active.is_(True),
+            )
+        ).all()
 
-    if unblocked:
-        record_audit_log(
-            db,
-            actor_type="admin",
-            actor_id=str(admin_id),
-            action="slot_unblock",
-            entity_type="blocked_slot",
-            entity_id=target_date.isoformat(),
-            metadata={"hours": sorted(unblocked)},
-        )
+        unblocked: list[int] = []
+        for row in rows:
+            row.is_active = False
+            unblocked.append(row.hour_of_day)
+
+        if day == target_date:
+            first_day_unblocked = sorted(unblocked)
+
+        if unblocked:
+            record_audit_log(
+                db,
+                actor_type="admin",
+                actor_id=str(admin_id),
+                action="slot_unblock",
+                entity_type="blocked_slot",
+                entity_id=day.isoformat(),
+                metadata={"hours": sorted(unblocked)},
+            )
+
     db.commit()
-    return sorted(unblocked)
+    return first_day_unblocked
 
 
 def _csv_safe(val: object) -> str:

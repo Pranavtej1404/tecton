@@ -94,6 +94,19 @@ export function cancelAdminBooking(
   );
 }
 
+export function releaseAdminBookingSlots(
+  idOrCode: string,
+  payload: { reason?: string } = {},
+): Promise<AdminBookingItem> {
+  return apiRequest<AdminBookingItem>(
+    `/admin/bookings/${encodeURIComponent(idOrCode)}/release-slots`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
+}
+
 export async function downloadAdminBookingsCsv(
   filters: AdminBookingsFilterParams = {},
 ): Promise<void> {
@@ -126,23 +139,31 @@ export function fetchAdminCalendar(date: string): Promise<AdminCalendarResponse>
 
 export function blockAdminSlots(payload: {
   date: string;
+  end_date?: string;
   hours: number[];
   reason?: string;
-}): Promise<{ date: string; blocked_hours: number[] }> {
-  return apiRequest<{ date: string; blocked_hours: number[] }>('/admin/calendar/block', {
-    method: 'POST',
-    body: payload,
-  });
+}): Promise<{ date: string; end_date?: string; blocked_hours: number[] }> {
+  return apiRequest<{ date: string; end_date?: string; blocked_hours: number[] }>(
+    '/admin/calendar/block',
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
 }
 
 export function unblockAdminSlots(payload: {
   date: string;
+  end_date?: string;
   hours: number[];
-}): Promise<{ date: string; unblocked_hours: number[] }> {
-  return apiRequest<{ date: string; unblocked_hours: number[] }>('/admin/calendar/unblock', {
-    method: 'POST',
-    body: payload,
-  });
+}): Promise<{ date: string; end_date?: string; unblocked_hours: number[] }> {
+  return apiRequest<{ date: string; end_date?: string; unblocked_hours: number[] }>(
+    '/admin/calendar/unblock',
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
 }
 
 export function fetchAdminSettings(): Promise<AdminSettingsResponse> {

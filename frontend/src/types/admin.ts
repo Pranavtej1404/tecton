@@ -30,6 +30,7 @@ export interface AdminBookingItem {
   slot_count: number;
   status: BookingStatus;
   source: BookingSource;
+  slots_active?: boolean;
   cancellation_reason: string | null;
   cancelled_at: string | null;
   created_at: string;
