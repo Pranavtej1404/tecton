@@ -58,12 +58,12 @@ class AppSettings(Base):
     surface_spec: Mapped[str] = mapped_column(
         String(120),
         nullable=False,
-        default="[Editable Surface Spec]",
+        default="FIFA Certified Turf",
     )
     turf_dimensions: Mapped[str] = mapped_column(
         String(80),
         nullable=False,
-        default="[Editable Length × Width]",
+        default="80 × 40 ft (3,200 sq ft)",
     )
     facility_notes: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"),

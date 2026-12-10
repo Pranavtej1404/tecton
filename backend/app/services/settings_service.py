@@ -22,8 +22,8 @@ def get_or_create_app_settings(db: Session) -> AppSettings:
             slot_duration_minutes=env_settings.DEFAULT_SLOT_DURATION_MINUTES,
             temp_lock_minutes=env_settings.DEFAULT_TEMP_LOCK_MINUTES,
             cancellation_cutoff_hours=env_settings.DEFAULT_CANCELLATION_CUTOFF_HOURS,
-            surface_spec="[Editable Surface Spec]",
-            turf_dimensions="[Editable Length × Width]",
+            surface_spec="FIFA Certified Turf",
+            turf_dimensions="80 × 40 ft (3,200 sq ft)",
             facility_notes=default_facility_notes(),
         )
         db.add(row)
@@ -58,9 +58,9 @@ def update_app_settings(
     row.temp_lock_minutes = payload.temp_lock_minutes
     row.cancellation_cutoff_hours = payload.cancellation_cutoff_hours
     if payload.surface_spec is not None:
-        row.surface_spec = payload.surface_spec.strip() or "[Editable Surface Spec]"
+        row.surface_spec = payload.surface_spec.strip() or "FIFA Certified Turf"
     if payload.turf_dimensions is not None:
-        row.turf_dimensions = payload.turf_dimensions.strip() or "[Editable Length × Width]"
+        row.turf_dimensions = payload.turf_dimensions.strip() or "80 × 40 ft (3,200 sq ft)"
     if payload.facility_notes is not None:
         row.facility_notes = payload.facility_notes
 

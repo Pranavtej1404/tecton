@@ -36,8 +36,8 @@ export const FALLBACK_VENUE_PLACEHOLDERS: PublicTurfInfo = {
   slot_duration_minutes: 60,
   temp_lock_minutes: 10,
   cancellation_cutoff_hours: 2,
-  surface_spec: '[Editable Surface Spec]',
-  turf_dimensions: '[Editable Length × Width]',
+  surface_spec: 'FIFA Certified Turf',
+  turf_dimensions: '80 × 40 ft (3,200 sq ft)',
   facility_notes: {
     lighting: '[Configurable facility note — lighting details]',
     pitch: '[Configurable facility note — pitch & equipment]',
