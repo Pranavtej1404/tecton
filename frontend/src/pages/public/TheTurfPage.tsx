@@ -95,7 +95,7 @@ export function TheTurfPage() {
             <div className="lg:col-span-7 border border-boundary-sand p-2 bg-muted-beige rounded-sm">
               <img
                 src={VENUE_MEDIA.batterNets}
-                alt="Batter in action on Tecton Turf"
+                alt="Center batting strip and striped turf at Tecton Turf"
                 loading="lazy"
                 className="w-full h-36 sm:h-56 lg:h-72 object-cover rounded-sm"
               />
@@ -103,7 +103,7 @@ export function TheTurfPage() {
             <div className="lg:col-span-5 border border-boundary-sand p-2 bg-muted-beige rounded-sm lg:mt-8">
               <img
                 src={VENUE_MEDIA.dugoutSeating}
-                alt="Players dugout and seating"
+                alt="Enclosed pitch sideline and perimeter nets at Tecton Turf"
                 loading="lazy"
                 className="w-full h-36 sm:h-56 lg:h-64 object-cover rounded-sm"
               />

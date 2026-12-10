@@ -19,7 +19,7 @@ const FACILITY_PREVIEWS = [
     description:
       'Even, glare-free illumination across the crease and outfield so bowlers and batters track every delivery clearly.',
     image: VENUE_MEDIA.floodlights,
-    alt: 'Overhead LED floodlights illuminating the cricket turf',
+    alt: 'Golden-hour light and perimeter floodlights across the Tecton Turf pitch',
   },
   {
     title: 'True-Bounce Turf & Nets',
@@ -27,15 +27,15 @@ const FACILITY_PREVIEWS = [
     description:
       'Dense monofilament turf with consistent pace and taut overhead enclosure netting built for uninterrupted overs.',
     image: VENUE_MEDIA.batterNets,
-    alt: 'Cricketer batting inside the enclosed turf nets',
+    alt: 'Center batting pitch strip and enclosed green turf at Tecton Turf',
   },
   {
     title: "Players' Dugout",
     subtitle: 'Sideline & Kit Staging',
     description:
-      'Shaded timber bench seating, kit bag storage, and clear pitch sightlines for waiting squads between innings.',
+      'Shaded bench seating, kit bag storage, and clear pitch sightlines for waiting squads between innings.',
     image: VENUE_MEDIA.dugoutSeating,
-    alt: 'Timber dugout seating beside the pitch',
+    alt: 'Striped box cricket turf and sideline enclosure at Tecton Turf',
   },
 ] as const;
 
@@ -125,11 +125,11 @@ export function HomePage() {
               </Link>
             </div>
 
-            {/* Signature Red Cricket Ball Anchor Card */}
+            {/* Signature Turf Surface Anchor Card */}
             <Card paperTexture className="hidden sm:flex mt-2 p-4 items-center gap-4 max-w-sm">
               <img
                 src={VENUE_MEDIA.redBallOnTurf}
-                alt="Red leather cricket ball on green turf"
+                alt="Close-up of lush green synthetic cricket turf at Tecton Turf"
                 className="w-16 h-16 rounded-full object-cover border-2 border-cricket-red shrink-0"
               />
               <div className="flex flex-col gap-0.5">
