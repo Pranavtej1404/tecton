@@ -105,6 +105,15 @@ describe('Integrated Customer Flows (Sprint 6–8)', () => {
 
     const turf = renderAtRoute('/turf');
     expect(await screen.findByText(/\[Editable Surface Spec\]/i)).toBeInTheDocument();
+    const mapFrame = screen.getByTitle(/Tecton Turf Location Map/i);
+    expect(mapFrame).toHaveAttribute(
+      'src',
+      'https://www.google.com/maps?q=13.118905,77.631433&z=16&output=embed',
+    );
+    expect(screen.getByRole('link', { name: /Open in Google Maps/i })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/?api=1&query=13.118905,77.631433',
+    );
     turf.unmount();
   });
 

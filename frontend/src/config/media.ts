@@ -11,11 +11,19 @@ import wideVenueImg from '@/assets/venue/wide-venue.jpg';
  */
 export const VENUE_MEDIA = {
   redBallOnTurf: turfCloseupImg,
-  heroFloodlitPitch: heroPitchImg,
-  floodlights: goldenFloodlightsImg,
+  heroFloodlitPitch: goldenFloodlightsImg,
+  floodlights: heroPitchImg,
   batterNets: pitchNetsImg,
   dugoutSeating: sidelineDugoutImg,
   wideVenue: wideVenueImg,
+} as const;
+
+export const VENUE_LOCATION = {
+  latitude: 13.118905,
+  longitude: 77.631433,
+  coordinatesLabel: '13.118905, 77.631433',
+  embedUrl: 'https://www.google.com/maps?q=13.118905,77.631433&z=16&output=embed',
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=13.118905,77.631433',
 } as const;
 
 export const FALLBACK_VENUE_PLACEHOLDERS: PublicTurfInfo = {

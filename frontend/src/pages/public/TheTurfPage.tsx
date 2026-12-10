@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { CarFront, Lightbulb, Map, MapPin, ShieldCheck } from 'lucide-react';
+import { CarFront, ExternalLink, Lightbulb, Map, ShieldCheck } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ImageFrame } from '@/components/ui/ImageFrame';
 import { SectionHeading } from '@/components/ui/SectionHeading';
-import { FALLBACK_VENUE_PLACEHOLDERS, VENUE_MEDIA } from '@/config/media';
+import { FALLBACK_VENUE_PLACEHOLDERS, VENUE_LOCATION, VENUE_MEDIA } from '@/config/media';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { fetchPublicTurf } from '@/services/publicApi';
 
@@ -183,30 +183,41 @@ export function TheTurfPage() {
           </Card>
 
           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Card className="p-6 flex flex-col justify-between">
+            <Card className="p-5 flex flex-col justify-between gap-4">
               <div className="flex items-center justify-between">
                 <span className="font-label text-label-md uppercase text-secondary-ink">
                   Map Preview
                 </span>
                 <Map className="w-5 h-5 text-cricket-red" aria-hidden="true" />
               </div>
-              <div className="my-6 h-40 md:h-48 bg-muted-beige border border-boundary-sand rounded-sm flex flex-col items-center justify-center text-center p-4">
-                <MapPin className="w-8 h-8 text-deep-pitch mb-2" aria-hidden="true" />
-                <span className="font-label text-label-md uppercase text-on-muted-beige">
-                  {venue.turf_name} Ground
-                </span>
-                <span className="font-body text-body-sm text-secondary-ink mt-1">
-                  Map preview loads once address coordinates are configured.
-                </span>
+              <div className="overflow-hidden rounded-sm border border-boundary-sand bg-muted-beige">
+                <iframe
+                  title={`${venue.turf_name} Location Map`}
+                  src={VENUE_LOCATION.embedUrl}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="w-full h-52 md:h-60 border-0"
+                />
               </div>
-              <span className="font-body text-body-sm text-secondary-ink">
-                [Editable landmark / gate access note]
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-mono-sm text-secondary-ink">
+                  {VENUE_LOCATION.coordinatesLabel}
+                </span>
+                <a
+                  href={VENUE_LOCATION.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-wider text-deep-pitch underline underline-offset-4 hover:text-cricket-red min-h-[36px]"
+                >
+                  <span>Open in Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </Card>
             <Card className="p-2 hidden sm:block">
               <img
                 src={VENUE_MEDIA.floodlights}
-                alt="Tecton Turf ground at night"
+                alt="Tecton Turf enclosed box pitch with perimeter floodlights"
                 loading="lazy"
                 className="w-full h-full min-h-[260px] object-cover rounded-sm"
               />

@@ -19,7 +19,7 @@ const FACILITY_PREVIEWS = [
     description:
       'Even, glare-free illumination across the crease and outfield so bowlers and batters track every delivery clearly.',
     image: VENUE_MEDIA.floodlights,
-    alt: 'Golden-hour light and perimeter floodlights across the Tecton Turf pitch',
+    alt: 'High-mast floodlights and enclosed box cricket turf at Tecton Turf',
   },
   {
     title: 'True-Bounce Turf & Nets',
