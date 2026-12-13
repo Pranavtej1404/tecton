@@ -1,6 +1,7 @@
 import re
 import secrets
 from datetime import date
+from urllib.parse import urlencode
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -25,6 +26,55 @@ def mask_mobile(mobile: str) -> str:
 def generate_booking_code(booking_date: date) -> str:
     suffix = secrets.token_hex(3).upper()
     return f"TT-{booking_date.strftime('%Y%m%d')}-{suffix}"
+
+
+def generate_payment_ref() -> str:
+    """Short unique payment reference embedded in UPI note (tn/tr) to match payments to bookings."""
+    return f"TTPAY-{secrets.token_hex(3).upper()}"
+
+
+def calculate_booking_amounts(
+    slot_count: int,
+    hourly_rate_inr: int,
+    advance_percent: int,
+) -> tuple[int, int]:
+    """Return (total_amount_inr, advance_amount_inr) using rounded integer rupees."""
+    safe_rate = max(0, hourly_rate_inr)
+    safe_pct = max(0, min(100, advance_percent))
+    total_amount = max(0, slot_count) * safe_rate
+    advance_amount = (total_amount * safe_pct + 50) // 100
+    return total_amount, advance_amount
+
+
+def build_upi_uri(
+    upi_id: str,
+    payee_name: str,
+    amount_inr: int,
+    payment_ref: str,
+) -> str:
+    """Build an NPCI-compatible UPI deep-link URI for QR and app redirect."""
+    clean_upi = upi_id.strip()
+    if not clean_upi or amount_inr <= 0:
+        return ""
+    params = urlencode(
+        {
+            "pa": clean_upi,
+            "pn": payee_name.strip() or "Tecton Turf",
+            "am": f"{amount_inr:.2f}",
+            "cu": "INR",
+            "tn": payment_ref,
+            "tr": payment_ref,
+        }
+    )
+    return f"upi://pay?{params}"
+
+
+def normalize_utr(raw: str) -> str:
+    """Validate and normalize a UPI UTR / transaction reference."""
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", raw.strip()).upper()
+    if len(cleaned) < 6 or len(cleaned) > 35:
+        raise ValueError("Enter a valid UPI UTR / Transaction ID (6–35 alphanumeric characters).")
+    return cleaned
 
 
 def validate_contiguous_hours(hours: list[int]) -> list[int]:

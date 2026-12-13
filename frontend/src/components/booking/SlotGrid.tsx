@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Ban, Check, Lock } from 'lucide-react';
+import { Ban, Check, Clock, Lock } from 'lucide-react';
 import type { HourlySlot } from '@/types/booking';
 
 export interface SlotGridProps {
@@ -7,6 +8,7 @@ export interface SlotGridProps {
   selectedHours: number[];
   onToggleSlot: (hour: number) => void;
   columnsClassName?: string;
+  collapsePastByDefault?: boolean;
 }
 
 export function SlotGrid({
@@ -14,12 +16,42 @@ export function SlotGrid({
   selectedHours,
   onToggleSlot,
   columnsClassName = 'grid-cols-2 sm:grid-cols-3',
+  collapsePastByDefault = false,
 }: SlotGridProps) {
   const prefersReducedMotion = useReducedMotion();
+  const [showPast, setShowPast] = useState(false);
+
+  const pastSlots = collapsePastByDefault ? slots.filter((s) => s.isPast) : [];
+  const shouldHidePast = collapsePastByDefault && pastSlots.length > 0 && !showPast;
+  const visibleSlots = shouldHidePast ? slots.filter((s) => !s.isPast) : slots;
 
   return (
-    <div className={`grid ${columnsClassName} gap-2.5 sm:gap-3`}>
-      {slots.map((slot) => {
+    <div className="flex flex-col gap-3">
+      {collapsePastByDefault && pastSlots.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-muted-beige/80 border border-boundary-sand rounded-sm px-3 py-2">
+          <span className="inline-flex items-center gap-1.5 font-body text-body-sm text-secondary-ink">
+            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            {showPast
+              ? `Showing all ${pastSlots.length} earlier slot(s)`
+              : `${pastSlots.length} earlier slot(s) passed`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowPast((prev) => !prev)}
+            className="font-label text-label-sm uppercase tracking-wider text-deep-pitch underline underline-offset-4 min-h-[32px] px-1"
+          >
+            {showPast ? 'Hide Past Slots' : 'Show Past'}
+          </button>
+        </div>
+      )}
+
+      {visibleSlots.length === 0 && pastSlots.length > 0 ? (
+        <div className="bg-muted-beige border border-boundary-sand rounded-sm p-4 text-center font-body text-body-sm text-secondary-ink">
+          All slots for today have passed. Select <strong>Tomorrow</strong> or another date above.
+        </div>
+      ) : (
+        <div className={`grid ${columnsClassName} gap-2.5 sm:gap-3`}>
+          {visibleSlots.map((slot) => {
         const isSelected = selectedHours.includes(slot.hour);
 
         if (isSelected) {
@@ -103,6 +135,8 @@ export function SlotGrid({
           </button>
         );
       })}
+        </div>
+      )}
     </div>
   );
 }

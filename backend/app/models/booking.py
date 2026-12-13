@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, SmallInteger, String, Uuid
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, SmallInteger, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
@@ -28,10 +28,13 @@ class Booking(TimestampMixin, Base):
     # online | admin_manual
     source: Mapped[str] = mapped_column(String(20), nullable=False, default="online", index=True)
 
-    # Future payment-readiness fields (no payments processed in initial release)
+    # Payment & UPI advance tracking
     payment_status: Mapped[str] = mapped_column(String(24), nullable=False, default="not_required")
     payment_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     provider_order_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    payment_ref: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    total_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    advance_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)

@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.app_settings import AppSettings
 from app.models.blocked_slot import BlockedSlot
 from app.models.booking import Booking
@@ -15,7 +16,13 @@ from app.models.slot_lock import SlotLock
 from app.schemas.admin import AdminCalendarResponse, AdminCalendarSlotItem
 from app.schemas.public import AvailabilityResponse, LockResponse, PublicSlotItem
 from app.services.settings_service import get_or_create_app_settings
-from app.utils.booking_helpers import acquire_slot_advisory_locks, validate_contiguous_hours
+from app.utils.booking_helpers import (
+    acquire_slot_advisory_locks,
+    build_upi_uri,
+    calculate_booking_amounts,
+    generate_payment_ref,
+    validate_contiguous_hours,
+)
 from app.utils.time import (
     ensure_utc,
     format_hour_range,
@@ -220,6 +227,7 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
 
         lock_group_id = uuid.uuid4()
         lock_token = secrets.token_urlsafe(24)
+        payment_ref = generate_payment_ref()
         ttl_seconds = cfg.temp_lock_minutes * 60
         expires_at = current_utc + timedelta(seconds=ttl_seconds)
 
@@ -228,6 +236,7 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
                 SlotLock(
                     lock_group_id=lock_group_id,
                     lock_token=lock_token,
+                    payment_ref=payment_ref,
                     slot_date=target_date,
                     hour_of_day=hour,
                     expires_at=expires_at,
@@ -244,6 +253,13 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
             },
         ) from exc
 
+    total_amount_inr, advance_amount_inr = calculate_booking_amounts(
+        len(sorted_hours), cfg.hourly_rate_inr, cfg.advance_percent
+    )
+    clean_upi = settings.UPI_ID.strip()
+    payee_name = settings.UPI_PAYEE_NAME.strip() or cfg.turf_name
+    upi_uri = build_upi_uri(clean_upi, payee_name, advance_amount_inr, payment_ref)
+
     return LockResponse(
         lock_group_id=str(lock_group_id),
         lock_token=lock_token,
@@ -251,6 +267,14 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
         hours=sorted_hours,
         expires_at=ensure_utc(expires_at),
         ttl_seconds=ttl_seconds,
+        hourly_rate_inr=cfg.hourly_rate_inr,
+        total_amount_inr=total_amount_inr,
+        advance_percent=cfg.advance_percent,
+        advance_amount_inr=advance_amount_inr,
+        payment_ref=payment_ref,
+        upi_id=clean_upi,
+        upi_payee_name=payee_name,
+        upi_uri=upi_uri,
     )
 
 

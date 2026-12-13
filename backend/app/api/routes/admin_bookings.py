@@ -12,6 +12,7 @@ from app.schemas.admin import (
     AdminManualBookingRequest,
     AdminReleaseSlotsRequest,
     AdminStatusUpdateRequest,
+    AdminVerifyPaymentRequest,
 )
 from app.services.admin_service import (
     cancel_admin_booking,
@@ -21,6 +22,7 @@ from app.services.admin_service import (
     release_admin_booking_slots,
     to_admin_booking_item,
     update_admin_booking_status,
+    verify_admin_booking_payment,
 )
 from app.services.booking_service import create_manual_booking
 
@@ -138,5 +140,22 @@ def post_admin_release_booking_slots(
         db,
         booking_id_or_code,
         payload.reason,
+        admin_id=admin.id,
+    )
+
+
+@router.post("/{booking_id_or_code}/verify-payment", response_model=AdminBookingItem)
+def post_admin_verify_booking_payment(
+    booking_id_or_code: str,
+    payload: AdminVerifyPaymentRequest,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> AdminBookingItem:
+    """Verify or reject a customer's 20% UPI advance payment."""
+    return verify_admin_booking_payment(
+        db,
+        booking_id_or_code,
+        payload.decision,
+        payload.note,
         admin_id=admin.id,
     )

@@ -31,6 +31,12 @@ export interface AdminBookingItem {
   status: BookingStatus;
   source: BookingSource;
   slots_active?: boolean;
+  payment_status?: string;
+  payment_provider?: string | null;
+  payment_ref?: string | null;
+  utr_number?: string | null;
+  total_amount_inr?: number;
+  advance_amount_inr?: number;
   cancellation_reason: string | null;
   cancelled_at: string | null;
   created_at: string;
@@ -79,6 +85,9 @@ export interface AdminSettingsResponse {
   slot_duration_minutes: 60;
   temp_lock_minutes: number;
   cancellation_cutoff_hours: number;
+  hourly_rate_inr?: number;
+  advance_percent?: number;
+  upi_id_configured?: boolean;
   surface_spec: string;
   turf_dimensions: string;
   facility_notes: Record<string, string>;

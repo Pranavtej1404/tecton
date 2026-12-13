@@ -162,7 +162,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
       {/* Curved Boundary Footer */}
       <FooterBoundaryCurve />
-      <footer className="bg-deep-pitch text-on-deep-pitch py-8 md:py-10">
+      <footer className="bg-deep-pitch text-on-deep-pitch py-8 md:py-10 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <div className="max-w-[1360px] mx-auto px-4 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-boundary-sand/30 pb-6 md:pb-8">
           <div className="flex flex-col gap-1">
             <span className="font-headline text-headline-sm md:text-headline-md uppercase tracking-widest">

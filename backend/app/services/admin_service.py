@@ -58,6 +58,12 @@ def to_admin_booking_item(booking: Booking) -> AdminBookingItem:
         status=booking.status,  # type: ignore[arg-type]
         source=booking.source,  # type: ignore[arg-type]
         slots_active=slots_active,
+        payment_status=booking.payment_status,
+        payment_provider=booking.payment_provider,
+        payment_ref=booking.payment_ref,
+        utr_number=booking.provider_order_id,
+        total_amount_inr=booking.total_amount_inr,
+        advance_amount_inr=booking.advance_amount_inr,
         cancellation_reason=booking.cancellation_reason,
         cancelled_at=booking.cancelled_at,
         created_at=booking.created_at,
@@ -141,6 +147,8 @@ def list_admin_bookings(
                 Booking.booking_code.ilike(pattern),
                 Booking.mobile_snapshot.ilike(pattern),
                 Booking.customer_name_snapshot.ilike(pattern),
+                Booking.payment_ref.ilike(pattern),
+                Booking.provider_order_id.ilike(pattern),
             )
         )
 
@@ -303,6 +311,60 @@ def release_admin_booking_slots(
                 "status": booking.status,
                 "released_hours": sorted(released_hours),
                 "reason": reason,
+            },
+        )
+    db.commit()
+    db.refresh(booking)
+    return to_admin_booking_item(booking)
+
+
+def verify_admin_booking_payment(
+    db: Session,
+    booking_id_or_code: str,
+    decision: str,
+    note: str | None,
+    *,
+    admin_id: uuid.UUID,
+) -> AdminBookingItem:
+    """Verify or reject a customer's submitted 20% UPI advance payment."""
+    booking = _find_booking(db, booking_id_or_code)
+    if decision == "verify":
+        booking.payment_status = "verified"
+        record_audit_log(
+            db,
+            actor_type="admin",
+            actor_id=str(admin_id),
+            action="payment_verified",
+            entity_type="booking",
+            entity_id=booking.booking_code,
+            metadata={
+                "payment_ref": booking.payment_ref,
+                "utr_number": booking.provider_order_id,
+                "advance_amount_inr": booking.advance_amount_inr,
+                "note": note,
+            },
+        )
+    else:
+        booking.payment_status = "rejected"
+        if booking.status != "cancelled":
+            booking.status = "cancelled"
+            booking.cancelled_at = now_utc()
+            booking.cancellation_reason = (
+                note.strip() if note and note.strip() else "UPI advance payment rejected by admin"
+            )
+        for slot in booking.slots:
+            slot.is_active = False
+        record_audit_log(
+            db,
+            actor_type="admin",
+            actor_id=str(admin_id),
+            action="payment_rejected",
+            entity_type="booking",
+            entity_id=booking.booking_code,
+            metadata={
+                "payment_ref": booking.payment_ref,
+                "utr_number": booking.provider_order_id,
+                "note": note,
             },
         )
     db.commit()
@@ -497,6 +559,11 @@ def export_bookings_csv(records: list[AdminBookingItem]) -> str:
             "Duration (Hours)",
             "Status",
             "Source",
+            "Total (INR)",
+            "Advance (INR)",
+            "Payment Ref",
+            "UTR",
+            "Payment Status",
         ]
     )
     for r in records:
@@ -511,6 +578,11 @@ def export_bookings_csv(records: list[AdminBookingItem]) -> str:
                 r.slot_count,
                 r.status,
                 "Admin/Manual" if r.source == "admin_manual" else "Customer",
+                r.total_amount_inr,
+                r.advance_amount_inr,
+                _csv_safe(r.payment_ref or ""),
+                _csv_safe(r.utr_number or ""),
+                r.payment_status,
             ]
         )
     return buf.getvalue()

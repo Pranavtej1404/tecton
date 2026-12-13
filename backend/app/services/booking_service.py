@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import settings
 from app.models.blocked_slot import BlockedSlot
 from app.models.booking import Booking
 from app.models.booking_slot import BookingSlot
@@ -19,9 +20,12 @@ from app.services.availability_service import _validate_slots_within_schedule, r
 from app.services.settings_service import get_or_create_app_settings
 from app.utils.booking_helpers import (
     acquire_slot_advisory_locks,
+    calculate_booking_amounts,
     generate_booking_code,
+    generate_payment_ref,
     mask_mobile,
     normalize_mobile,
+    normalize_utr,
     validate_contiguous_hours,
 )
 from app.utils.time import (
@@ -65,6 +69,8 @@ def to_public_booking_response(booking: Booking, cutoff_hours: int) -> PublicBoo
         if booking.slot_count == 1
         else f"{booking.slot_count} Hours ({booking.slot_count} Slots)"
     )
+    total_inr = booking.total_amount_inr
+    advance_inr = booking.advance_amount_inr
     return PublicBookingResponse(
         booking_code=booking.booking_code,
         customer_name=booking.customer_name_snapshot or "Guest Player",
@@ -78,6 +84,12 @@ def to_public_booking_response(booking: Booking, cutoff_hours: int) -> PublicBoo
         cancellation_eligible=eligible,
         cancellation_cutoff_hours=cutoff_hours,
         eligibility_reason=reason,
+        total_amount_inr=total_inr,
+        advance_amount_inr=advance_inr,
+        balance_amount_inr=max(0, total_inr - advance_inr),
+        payment_status=booking.payment_status,
+        payment_ref=booking.payment_ref,
+        utr_number=booking.provider_order_id,
     )
 
 
@@ -160,6 +172,53 @@ def create_booking_from_lock(db: Session, payload: CreateBookingRequest) -> Publ
     validate_contiguous_hours(hours)
     _validate_slots_within_schedule(cfg, target_date, hours)
 
+    total_amount_inr, advance_amount_inr = calculate_booking_amounts(
+        len(hours), cfg.hourly_rate_inr, cfg.advance_percent
+    )
+    upi_required = bool(settings.UPI_ID.strip() and advance_amount_inr > 0)
+    clean_utr: str | None = None
+    if upi_required:
+        if not payload.utr_number or not payload.utr_number.strip():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "detail": "Please pay the 20% UPI advance and enter your UTR / Transaction ID.",
+                    "code": "UTR_REQUIRED",
+                },
+            )
+        try:
+            clean_utr = normalize_utr(payload.utr_number)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"detail": str(exc), "code": "INVALID_UTR"},
+            ) from exc
+
+        existing_utr_booking = db.scalar(
+            select(Booking.booking_code).where(
+                Booking.provider_order_id == clean_utr,
+                Booking.status != "cancelled",
+            )
+        )
+        if existing_utr_booking is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "detail": "This UPI UTR / Transaction ID has already been submitted for another booking.",
+                    "code": "DUPLICATE_UTR",
+                },
+            )
+    elif payload.utr_number and payload.utr_number.strip():
+        try:
+            clean_utr = normalize_utr(payload.utr_number)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"detail": str(exc), "code": "INVALID_UTR"},
+            ) from exc
+
+    payment_ref = locks[0].payment_ref or generate_payment_ref()
+
     try:
         acquire_slot_advisory_locks(db, target_date, hours)
 
@@ -211,7 +270,12 @@ def create_booking_from_lock(db: Session, payload: CreateBookingRequest) -> Publ
             slot_count=len(hours),
             status="confirmed",
             source="online",
-            payment_status="not_required",
+            payment_status="pending_verification" if upi_required else "not_required",
+            payment_provider="upi_qr" if upi_required else None,
+            provider_order_id=clean_utr,
+            payment_ref=payment_ref,
+            total_amount_inr=total_amount_inr,
+            advance_amount_inr=advance_amount_inr if upi_required else 0,
         )
         db.add(booking)
         db.flush()
@@ -421,6 +485,9 @@ def create_manual_booking(
         while db.scalar(select(Booking.id).where(Booking.booking_code == booking_code)):
             booking_code = generate_booking_code(payload.date)
 
+        total_amount_inr, _ = calculate_booking_amounts(
+            len(sorted_hours), cfg.hourly_rate_inr, cfg.advance_percent
+        )
         booking = Booking(
             booking_code=booking_code,
             customer_id=customer.id,
@@ -433,6 +500,8 @@ def create_manual_booking(
             status="confirmed",
             source="admin_manual",
             payment_status="not_required",
+            total_amount_inr=total_amount_inr,
+            advance_amount_inr=0,
             created_by_admin_id=admin_id,
         )
         db.add(booking)

@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     DEFAULT_SLOT_DURATION_MINUTES: int = 60
     DEFAULT_TEMP_LOCK_MINUTES: int = 10
     DEFAULT_CANCELLATION_CUTOFF_HOURS: int = 2
+    DEFAULT_HOURLY_RATE_INR: int = 1000
+    DEFAULT_ADVANCE_PERCENT: int = 20
+
+    # UPI advance payment settings (set UPI_ID here or via UPI_ID env var)
+    UPI_ID: str = "8985275276@sbi"
+    UPI_PAYEE_NAME: str = "Tecton Turf"
 
     # Rate limiting defaults (requests per window_seconds)
     PUBLIC_LOOKUP_RATE_LIMIT: int = 20

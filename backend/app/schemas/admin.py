@@ -42,6 +42,12 @@ class AdminBookingItem(BaseModel):
     status: BookingStatusLiteral
     source: BookingSourceLiteral
     slots_active: bool = True
+    payment_status: str = "not_required"
+    payment_provider: str | None = None
+    payment_ref: str | None = None
+    utr_number: str | None = None
+    total_amount_inr: int = 0
+    advance_amount_inr: int = 0
     cancellation_reason: str | None = None
     cancelled_at: datetime | None = None
     created_at: datetime
@@ -66,6 +72,11 @@ class AdminCancelBookingRequest(BaseModel):
 
 class AdminReleaseSlotsRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=255)
+
+
+class AdminVerifyPaymentRequest(BaseModel):
+    decision: Literal["verify", "reject"]
+    note: str | None = Field(default=None, max_length=255)
 
 
 class AdminCalendarSlotItem(BaseModel):
@@ -128,6 +139,9 @@ class AdminSettingsResponse(BaseModel):
     slot_duration_minutes: Literal[60]
     temp_lock_minutes: int
     cancellation_cutoff_hours: int
+    hourly_rate_inr: int = 1000
+    advance_percent: int = 20
+    upi_id_configured: bool = False
     surface_spec: str
     turf_dimensions: str
     facility_notes: dict[str, str]
@@ -143,6 +157,8 @@ class AdminSettingsUpdateRequest(BaseModel):
     operating_days: list[WeekdayLiteral] = Field(..., min_length=1)
     temp_lock_minutes: int = Field(..., ge=2, le=30)
     cancellation_cutoff_hours: int = Field(..., ge=1, le=48)
+    hourly_rate_inr: int | None = Field(default=None, ge=0, le=50000)
+    advance_percent: int | None = Field(default=None, ge=0, le=100)
     surface_spec: str | None = Field(default=None, max_length=120)
     turf_dimensions: str | None = Field(default=None, max_length=80)
     facility_notes: dict[str, str] | None = None

@@ -126,14 +126,14 @@ export function HomePage() {
             </div>
 
             {/* Signature Turf Surface Anchor Card */}
-            <Card paperTexture className="hidden sm:flex mt-2 p-4 items-center gap-4 max-w-sm">
+            <Card paperTexture className="flex mt-1 sm:mt-2 p-3 sm:p-4 items-center gap-3 sm:gap-4 max-w-sm">
               <img
                 src={VENUE_MEDIA.redBallOnTurf}
                 alt="Close-up of lush green synthetic cricket turf at Tecton Turf"
-                className="w-16 h-16 rounded-full object-cover border-2 border-cricket-red shrink-0"
+                className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover border-2 border-cricket-red shrink-0"
               />
               <div className="flex flex-col gap-0.5">
-                <span className="font-label text-label-md uppercase tracking-wider text-deep-pitch">
+                <span className="font-label text-label-sm sm:text-label-md uppercase tracking-wider text-deep-pitch">
                   One-Hour Match Slots
                 </span>
                 <span className="font-body text-body-sm text-on-warm-beige">

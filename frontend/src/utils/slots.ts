@@ -19,6 +19,33 @@ export function formatDisplayDate(isoDate: string): string {
   });
 }
 
+export function todayIsoKolkata(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+export function addDaysIso(isoDate: string, delta: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + delta));
+  return dt.toISOString().slice(0, 10);
+}
+
+export function formatShortChipDate(isoDate: string, todayIso: string): string {
+  if (isoDate === todayIso) return 'Today';
+  if (isoDate === addDaysIso(todayIso, 1)) return 'Tomorrow';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 export function maskMobileNumber(mobile: string): string {
   const digits = mobile.replace(/\D/g, '');
   if (digits.length < 4) return '••••';

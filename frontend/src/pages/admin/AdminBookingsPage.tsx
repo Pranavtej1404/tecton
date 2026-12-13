@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, SlidersHorizontal } from 'lucide-react';
 import { BookingSummaryCard } from '@/components/booking/BookingSummaryCard';
 import { SlotGrid } from '@/components/booking/SlotGrid';
 import { Button } from '@/components/ui/Button';
@@ -28,20 +28,12 @@ import {
   fetchAdminCalendar,
   releaseAdminBookingSlots,
   updateAdminBookingStatus,
+  verifyAdminBookingPayment,
 } from '@/services/adminApi';
 import { ApiError } from '@/services/apiClient';
 import type { AdminBookingItem } from '@/types/admin';
 import type { BookingSource, BookingStatus, HourlySlot } from '@/types/booking';
-import { formatDisplayDate, toggleContiguousSlot } from '@/utils/slots';
-
-function todayIsoKolkata(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
+import { formatDisplayDate, todayIsoKolkata, toggleContiguousSlot } from '@/utils/slots';
 
 export function AdminBookingsPage() {
   const queryClient = useQueryClient();
@@ -51,6 +43,7 @@ export function AdminBookingsPage() {
   const [dateFilter, setDateFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | BookingStatus>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | BookingSource>('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [selectedBooking, setSelectedBooking] = useState<AdminBookingItem | null>(null);
   const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -177,6 +170,31 @@ export function AdminBookingsPage() {
     },
   });
 
+  const verifyPaymentMutation = useMutation({
+    mutationFn: ({ idOrCode, decision }: { idOrCode: string; decision: 'verify' | 'reject' }) =>
+      verifyAdminBookingPayment(idOrCode, { decision }),
+    onSuccess: (updated) => {
+      setSelectedBooking(updated);
+      setFeedback({
+        tone: 'success',
+        text:
+          updated.payment_status === 'verified'
+            ? `Verified 20% UPI advance for ${updated.booking_code}.`
+            : `Rejected payment for ${updated.booking_code} and released slots.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+      queryClient.invalidateQueries({ queryKey: ['public', 'availability', updated.date] });
+    },
+    onError: (err) => {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'Unable to update payment status.',
+      });
+    },
+  });
+
   const {
     register,
     handleSubmit,
@@ -223,6 +241,8 @@ export function AdminBookingsPage() {
     });
   };
 
+  const activeFilterCount =
+    (dateFilter ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0) + (sourceFilter !== 'all' ? 1 : 0);
   const rows = bookingsQuery.data ?? [];
 
   return (
@@ -266,77 +286,102 @@ export function AdminBookingsPage() {
         )}
 
         {/* Search & Filters */}
-        <Card className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 md:gap-4 items-end">
-          <div className="lg:col-span-4 flex flex-col gap-1">
-            <label
-              htmlFor="admin-booking-search"
-              className="font-label text-label-sm uppercase text-secondary-ink"
-            >
-              Search ID, Mobile or Name
-            </label>
-            <Input
-              id="admin-booking-search"
-              type="search"
-              mono
-              placeholder="TT-2026... or 9820..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+        <Card className="p-4 flex flex-col gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 md:gap-4 items-end">
+            <div className="sm:col-span-2 lg:col-span-4 flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="admin-booking-search"
+                  className="font-label text-label-sm uppercase text-secondary-ink"
+                >
+                  Search ID, Mobile or Name
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                  className="sm:hidden inline-flex items-center gap-1.5 font-label text-label-sm uppercase text-deep-pitch underline underline-offset-4"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {mobileFiltersOpen ? 'Hide Filters' : 'Filters'}
+                    {activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                  </span>
+                </button>
+              </div>
+              <Input
+                id="admin-booking-search"
+                type="search"
+                mono
+                placeholder="Booking ID, Mobile, Ref or UTR"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
 
-          <div className="lg:col-span-3 flex flex-col gap-1">
-            <label
-              htmlFor="admin-booking-date"
-              className="font-label text-label-sm uppercase text-secondary-ink"
+            <div
+              className={`${
+                mobileFiltersOpen ? 'flex' : 'hidden sm:flex'
+              } sm:col-span-2 lg:col-span-3 flex-col gap-1`}
             >
-              Date
-            </label>
-            <Input
-              id="admin-booking-date"
-              type="date"
-              mono
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-            />
-          </div>
+              <label
+                htmlFor="admin-booking-date"
+                className="font-label text-label-sm uppercase text-secondary-ink"
+              >
+                Date
+              </label>
+              <Input
+                id="admin-booking-date"
+                type="date"
+                mono
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+              />
+            </div>
 
-          <div className="lg:col-span-3 flex flex-col gap-1">
-            <label
-              htmlFor="admin-booking-status"
-              className="font-label text-label-sm uppercase text-secondary-ink"
+            <div
+              className={`${
+                mobileFiltersOpen ? 'grid' : 'hidden sm:grid'
+              } grid-cols-2 sm:col-span-2 lg:col-span-5 lg:grid-cols-5 gap-3 md:gap-4`}
             >
-              Status
-            </label>
-            <Select
-              id="admin-booking-status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as 'all' | BookingStatus)}
-            >
-              <option value="all">All Statuses</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="cancelled">Cancelled</option>
-              <option value="completed">Completed</option>
-              <option value="expired">Expired</option>
-              <option value="no_show">No-show</option>
-            </Select>
-          </div>
+              <div className="lg:col-span-3 flex flex-col gap-1">
+                <label
+                  htmlFor="admin-booking-status"
+                  className="font-label text-label-sm uppercase text-secondary-ink"
+                >
+                  Status
+                </label>
+                <Select
+                  id="admin-booking-status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as 'all' | BookingStatus)}
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="completed">Completed</option>
+                  <option value="expired">Expired</option>
+                  <option value="no_show">No-show</option>
+                </Select>
+              </div>
 
-          <div className="lg:col-span-2 flex flex-col gap-1">
-            <label
-              htmlFor="admin-booking-source"
-              className="font-label text-label-sm uppercase text-secondary-ink"
-            >
-              Source
-            </label>
-            <Select
-              id="admin-booking-source"
-              value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value as 'all' | BookingSource)}
-            >
-              <option value="all">All</option>
-              <option value="online">Customer</option>
-              <option value="admin_manual">Admin/Manual</option>
-            </Select>
+              <div className="lg:col-span-2 flex flex-col gap-1">
+                <label
+                  htmlFor="admin-booking-source"
+                  className="font-label text-label-sm uppercase text-secondary-ink"
+                >
+                  Source
+                </label>
+                <Select
+                  id="admin-booking-source"
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value as 'all' | BookingSource)}
+                >
+                  <option value="all">All</option>
+                  <option value="online">Customer</option>
+                  <option value="admin_manual">Admin/Manual</option>
+                </Select>
+              </div>
+            </div>
           </div>
         </Card>
 
@@ -402,6 +447,9 @@ export function AdminBookingsPage() {
                       Duration
                     </th>
                     <th className="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">
+                      Advance / Ref
+                    </th>
+                    <th className="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">
                       Status
                     </th>
                     <th className="px-4 py-3 font-label text-label-sm uppercase text-secondary-ink">
@@ -427,6 +475,28 @@ export function AdminBookingsPage() {
                       <td className="px-4 py-3 font-mono">{b.end_time}</td>
                       <td className="px-4 py-3 font-mono whitespace-nowrap">
                         {b.slot_count === 1 ? '1 Hr' : `${b.slot_count} Hrs`}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-body-sm whitespace-nowrap">
+                        {(b.advance_amount_inr ?? 0) > 0 ? (
+                          <div className="flex flex-col">
+                            <span>
+                              ₹{b.advance_amount_inr} ·{' '}
+                              {b.payment_status === 'verified'
+                                ? 'Verified'
+                                : b.payment_status === 'rejected'
+                                  ? 'Rejected'
+                                  : 'Pending'}
+                            </span>
+                            {b.payment_ref && (
+                              <span className="text-secondary-ink text-label-sm">
+                                {b.payment_ref}
+                                {b.utr_number ? ` · ${b.utr_number}` : ''}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-secondary-ink">--</span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge
@@ -638,7 +708,71 @@ export function AdminBookingsPage() {
                   <StatusBadge tone={selectedBooking.status} />
                 </dd>
               </div>
+              {(selectedBooking.advance_amount_inr ?? 0) > 0 && (
+                <>
+                  <div className="py-2 flex justify-between">
+                    <dt className="text-secondary-ink uppercase font-label text-label-sm">
+                      Advance (20%)
+                    </dt>
+                    <dd className="font-mono font-bold">
+                      ₹{selectedBooking.advance_amount_inr} / ₹{selectedBooking.total_amount_inr} (
+                      {selectedBooking.payment_status === 'verified'
+                        ? 'Verified'
+                        : selectedBooking.payment_status === 'rejected'
+                          ? 'Rejected'
+                          : 'Pending'}
+                      )
+                    </dd>
+                  </div>
+                  <div className="py-2 flex justify-between">
+                    <dt className="text-secondary-ink uppercase font-label text-label-sm">
+                      Payment Ref
+                    </dt>
+                    <dd className="font-mono">{selectedBooking.payment_ref ?? '--'}</dd>
+                  </div>
+                  <div className="py-2 flex justify-between">
+                    <dt className="text-secondary-ink uppercase font-label text-label-sm">
+                      UTR / Txn ID
+                    </dt>
+                    <dd className="font-mono">{selectedBooking.utr_number ?? '--'}</dd>
+                  </div>
+                </>
+              )}
             </dl>
+
+            {selectedBooking.payment_status === 'pending_verification' && (
+              <div className="border-t border-boundary-sand pt-4 space-y-2">
+                <span className="font-label text-label-sm uppercase text-secondary-ink block">
+                  UPI Advance Verification:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    loading={verifyPaymentMutation.isPending}
+                    onClick={() =>
+                      verifyPaymentMutation.mutate({
+                        idOrCode: selectedBooking.booking_code,
+                        decision: 'verify',
+                      })
+                    }
+                  >
+                    Verify Payment
+                  </Button>
+                  <Button
+                    variant="danger"
+                    loading={verifyPaymentMutation.isPending}
+                    onClick={() =>
+                      verifyPaymentMutation.mutate({
+                        idOrCode: selectedBooking.booking_code,
+                        decision: 'reject',
+                      })
+                    }
+                  >
+                    Reject & Free Slot
+                  </Button>
+                </div>
+              </div>
+            )}
 
             <div className="border-t border-boundary-sand pt-4 space-y-2">
               <span className="font-label text-label-sm uppercase text-secondary-ink block">

@@ -481,3 +481,137 @@ def test_no_show_release_slots_and_calendar_future_range(api_client) -> None:
         params={"date": range_end.isoformat()},
     )
     assert next(s for s in day3_after.json()["slots"] if s["hour"] == 14)["state"] == "available"
+
+
+def test_upi_advance_payment_flow_and_admin_verification(api_client, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "UPI_ID", "tectonturf@okaxis")
+    monkeypatch.setattr(settings, "UPI_PAYEE_NAME", "Tecton Turf")
+    _login_admin(api_client)
+    target = _future_date(6)
+
+    # 1. Admin configures ₹1,000/hr and 20% advance
+    upd = api_client.put(
+        f"{settings.API_V1_PREFIX}/admin/settings",
+        json={
+            "turf_name": "Tecton Turf",
+            "venue_address": "Yelahanka, Bengaluru",
+            "contact_number": "9820199999",
+            "opening_time": "06:00",
+            "closing_time": "23:00",
+            "operating_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+            "temp_lock_minutes": 10,
+            "cancellation_cutoff_hours": 2,
+            "hourly_rate_inr": 1000,
+            "advance_percent": 20,
+        },
+    )
+    assert upd.status_code == 200
+    assert upd.json()["hourly_rate_inr"] == 1000
+    assert upd.json()["advance_percent"] == 20
+    assert upd.json()["upi_id_configured"] is True
+
+    turf = api_client.get(f"{settings.API_V1_PREFIX}/public/turf").json()
+    assert turf["upi_payment_enabled"] is True
+    assert turf["hourly_rate_inr"] == 1000
+
+    # 2. Customer locks 2 hours -> 20% of 2000 = 400
+    lock = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={"date": target.isoformat(), "hours": [18, 19]},
+    )
+    assert lock.status_code == 201
+    lock_data = lock.json()
+    assert lock_data["total_amount_inr"] == 2000
+    assert lock_data["advance_amount_inr"] == 400
+    assert lock_data["payment_ref"].startswith("TTPAY-")
+    assert "pa=tectonturf%40okaxis" in lock_data["upi_uri"]
+    assert "am=400.00" in lock_data["upi_uri"]
+    assert lock_data["payment_ref"] in lock_data["upi_uri"]
+
+    # 3. Missing UTR is rejected when UPI_ID is configured
+    missing_utr = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock_data["lock_group_id"],
+            "lock_token": lock_data["lock_token"],
+            "mobile_number": "9820144821",
+        },
+    )
+    assert missing_utr.status_code == 422
+    assert missing_utr.json()["code"] == "UTR_REQUIRED"
+
+    # 4. Valid UTR creates booking with pending_verification
+    booked = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock_data["lock_group_id"],
+            "lock_token": lock_data["lock_token"],
+            "customer_name": "UPI Player",
+            "mobile_number": "9820144821",
+            "utr_number": "435128901234",
+        },
+    )
+    assert booked.status_code == 201
+    b = booked.json()
+    assert b["total_amount_inr"] == 2000
+    assert b["advance_amount_inr"] == 400
+    assert b["balance_amount_inr"] == 1600
+    assert b["payment_status"] == "pending_verification"
+    assert b["payment_ref"] == lock_data["payment_ref"]
+    assert b["utr_number"] == "435128901234"
+
+    # 5. Reusing same UTR for another booking fails with 409 DUPLICATE_UTR
+    lock2 = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={"date": target.isoformat(), "hours": [20]},
+    ).json()
+    dup_utr = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock2["lock_group_id"],
+            "lock_token": lock2["lock_token"],
+            "mobile_number": "9820144899",
+            "utr_number": "435128901234",
+        },
+    )
+    assert dup_utr.status_code == 409
+    assert dup_utr.json()["code"] == "DUPLICATE_UTR"
+
+    # 6. Admin can search by Payment Ref or UTR and verify payment
+    by_ref = api_client.get(
+        f"{settings.API_V1_PREFIX}/admin/bookings",
+        params={"search": lock_data["payment_ref"]},
+    ).json()
+    assert len(by_ref) == 1
+    assert by_ref[0]["utr_number"] == "435128901234"
+
+    verified = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/bookings/{b['booking_code']}/verify-payment",
+        json={"decision": "verify"},
+    )
+    assert verified.status_code == 200
+    assert verified.json()["payment_status"] == "verified"
+
+    # 7. Rejecting payment cancels booking & frees slot
+    booked2 = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock2["lock_group_id"],
+            "lock_token": lock2["lock_token"],
+            "mobile_number": "9820144899",
+            "utr_number": "998877665544",
+        },
+    ).json()
+    rejected = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/bookings/{booked2['booking_code']}/verify-payment",
+        json={"decision": "reject", "note": "UTR mismatch"},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["payment_status"] == "rejected"
+    assert rejected.json()["status"] == "cancelled"
+
+    avail_after = api_client.get(
+        f"{settings.API_V1_PREFIX}/public/slots/availability",
+        params={"date": target.isoformat()},
+    ).json()
+    assert next(s for s in avail_after["slots"] if s["hour"] == 20)["is_selectable"] is True

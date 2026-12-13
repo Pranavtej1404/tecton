@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw } from 'lucide-react';
 import { SlotLegend } from '@/components/booking/SlotLegend';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -22,34 +22,12 @@ import {
 } from '@/services/adminApi';
 import { ApiError } from '@/services/apiClient';
 import type { AdminBookingItem } from '@/types/admin';
-import { formatDisplayDate } from '@/utils/slots';
-
-function todayIsoKolkata(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
-
-function addDaysIso(isoDate: string, delta: number): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + delta));
-  return dt.toISOString().slice(0, 10);
-}
-
-function formatShortChipDate(isoDate: string, todayIso: string): string {
-  if (isoDate === todayIso) return 'Today';
-  if (isoDate === addDaysIso(todayIso, 1)) return 'Tomorrow';
-  const [y, m, d] = isoDate.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-  }).format(new Date(Date.UTC(y, m - 1, d)));
-}
+import {
+  addDaysIso,
+  formatDisplayDate,
+  formatShortChipDate,
+  todayIsoKolkata,
+} from '@/utils/slots';
 
 export function SlotCalendarPage() {
   const queryClient = useQueryClient();
@@ -58,6 +36,7 @@ export function SlotCalendarPage() {
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [endDate, setEndDate] = useState('');
   const [blockReason, setBlockReason] = useState('');
+  const [mobileOptionsOpen, setMobileOptionsOpen] = useState(false);
   const [checkedHours, setCheckedHours] = useState<number[]>([]);
   const [notice, setNotice] = useState<{
     tone: 'success' | 'error' | 'warning';
@@ -214,7 +193,11 @@ export function SlotCalendarPage() {
 
   return (
     <AdminLayout>
-      <div className="max-w-[1180px] flex flex-col gap-5 md:gap-6">
+      <div
+        className={`max-w-[1180px] flex flex-col gap-5 md:gap-6 ${
+          checkedHours.length > 0 ? 'pb-24 md:pb-0' : ''
+        }`}
+      >
         <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-boundary-sand pb-5">
           <div>
             <span className="font-label text-label-sm md:text-label-md uppercase tracking-widest text-on-turf-sage">
@@ -225,7 +208,7 @@ export function SlotCalendarPage() {
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Button
               variant="secondary"
               size="md"
@@ -238,7 +221,7 @@ export function SlotCalendarPage() {
               type="date"
               mono
               aria-label="Select calendar date"
-              className="w-44"
+              className="flex-1 sm:flex-none sm:w-44 min-w-0"
               value={selectedDate}
               onChange={(e) => {
                 if (e.target.value) selectDate(e.target.value);
@@ -284,7 +267,7 @@ export function SlotCalendarPage() {
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto pb-1 -mx-1 px-1">
               {upcomingDates.map((iso) => {
                 const active = iso === selectedDate;
                 return (
@@ -292,7 +275,7 @@ export function SlotCalendarPage() {
                     key={iso}
                     type="button"
                     onClick={() => selectDate(iso)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-wider border transition-colors ${
+                    className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-wider border transition-colors ${
                       active
                         ? 'bg-deep-pitch text-on-deep-pitch border-deep-pitch'
                         : 'bg-muted-beige text-deep-pitch border-boundary-sand hover:bg-warm-beige'
@@ -305,9 +288,31 @@ export function SlotCalendarPage() {
             </div>
           </div>
 
+          <div className="md:hidden pt-2 border-t border-boundary-sand flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileOptionsOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-wider text-deep-pitch min-h-[36px]"
+            >
+              <span>Multi-Day Range & Reason</span>
+              {mobileOptionsOpen ? (
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+            {(endDate || blockReason) && (
+              <span className="font-mono text-mono-sm text-secondary-ink">Active</span>
+            )}
+          </div>
+
           {/* Range & Action Controls */}
           <div className="pt-3 border-t border-boundary-sand grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div className="md:col-span-3 flex flex-col gap-1">
+            <div
+              className={`${
+                mobileOptionsOpen ? 'flex' : 'hidden md:flex'
+              } md:col-span-3 flex-col gap-1`}
+            >
               <label
                 htmlFor="calendar-end-date"
                 className="font-label text-label-sm uppercase text-secondary-ink"
@@ -324,7 +329,11 @@ export function SlotCalendarPage() {
               />
             </div>
 
-            <div className="md:col-span-4 flex flex-col gap-1">
+            <div
+              className={`${
+                mobileOptionsOpen ? 'flex' : 'hidden md:flex'
+              } md:col-span-4 flex-col gap-1`}
+            >
               <label
                 htmlFor="calendar-block-reason"
                 className="font-label text-label-sm uppercase text-secondary-ink"
@@ -539,6 +548,36 @@ export function SlotCalendarPage() {
           </dl>
         )}
       </ModalDialog>
+      {/* Sticky Mobile Calendar Action Bar */}
+      {checkedHours.length > 0 && (
+        <div
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-deep-pitch text-on-deep-pitch border-t-2 border-boundary-sand px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg flex items-center justify-between gap-2.5"
+          role="region"
+          aria-label="Selected slots action bar"
+        >
+          <span className="font-mono text-mono-sm font-bold shrink-0">
+            {checkedHours.length} selected
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="primary"
+              size="md"
+              loading={blockMutation.isPending}
+              onClick={handleBlockSelected}
+            >
+              Block ({checkedHours.length})
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              loading={unblockMutation.isPending}
+              onClick={handleUnblockSelected}
+            >
+              Unblock
+            </Button>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 }

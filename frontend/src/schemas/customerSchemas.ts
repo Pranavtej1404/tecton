@@ -11,6 +11,12 @@ export const guestBookingSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9]{10}$/, 'Enter a valid 10-digit mobile number.'),
+  utrNumber: z
+    .string()
+    .trim()
+    .max(35, 'UTR / Transaction ID must be 35 characters or fewer.')
+    .optional()
+    .or(z.literal('')),
 });
 
 export type GuestBookingFormValues = z.infer<typeof guestBookingSchema>;

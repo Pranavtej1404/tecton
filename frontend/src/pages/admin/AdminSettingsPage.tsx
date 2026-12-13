@@ -57,6 +57,8 @@ export function AdminSettingsPage() {
       operatingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
       tempLockMinutes: 10,
       cancellationCutoffHours: 2,
+      hourlyRateInr: 1000,
+      advancePercent: 20,
       contactNumber: '',
       venueAddress: '',
     },
@@ -71,6 +73,8 @@ export function AdminSettingsPage() {
       operatingDays: settingsQuery.data.operating_days,
       tempLockMinutes: settingsQuery.data.temp_lock_minutes,
       cancellationCutoffHours: settingsQuery.data.cancellation_cutoff_hours,
+      hourlyRateInr: settingsQuery.data.hourly_rate_inr ?? 1000,
+      advancePercent: settingsQuery.data.advance_percent ?? 20,
       contactNumber: settingsQuery.data.contact_number,
       venueAddress: settingsQuery.data.venue_address,
     });
@@ -102,6 +106,8 @@ export function AdminSettingsPage() {
       operating_days: values.operatingDays,
       temp_lock_minutes: values.tempLockMinutes,
       cancellation_cutoff_hours: values.cancellationCutoffHours,
+      hourly_rate_inr: values.hourlyRateInr,
+      advance_percent: values.advancePercent,
       contact_number: values.contactNumber ?? '',
       venue_address: values.venueAddress ?? '',
     });
@@ -266,6 +272,56 @@ export function AdminSettingsPage() {
                     mono
                     hasError={Boolean(errors.cancellationCutoffHours)}
                     {...register('cancellationCutoffHours')}
+                  />
+                </FormField>
+              </div>
+            </Card>
+
+            <Card className="p-5 md:p-6 flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-boundary-sand pb-3">
+                <h2 className="font-headline text-headline-md uppercase">
+                  Pricing & Advance Deposit
+                </h2>
+                <span className="font-mono text-mono-sm text-secondary-ink">
+                  {settingsQuery.data?.upi_id_configured
+                    ? 'UPI ID configured in backend'
+                    : 'Set UPI_ID in backend config to enable QR checkout'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                  id="settings-rate"
+                  label="Hourly Rate (₹ / Hr)"
+                  required
+                  hint="Applied per 1-hour slot for guest bookings."
+                  error={errors.hourlyRateInr?.message}
+                >
+                  <Input
+                    id="settings-rate"
+                    type="number"
+                    min={0}
+                    max={50000}
+                    mono
+                    hasError={Boolean(errors.hourlyRateInr)}
+                    {...register('hourlyRateInr')}
+                  />
+                </FormField>
+
+                <FormField
+                  id="settings-advance-pct"
+                  label="Advance Deposit (%)"
+                  required
+                  hint="Percentage collected upfront via UPI QR (default 20%)."
+                  error={errors.advancePercent?.message}
+                >
+                  <Input
+                    id="settings-advance-pct"
+                    type="number"
+                    min={0}
+                    max={100}
+                    mono
+                    hasError={Boolean(errors.advancePercent)}
+                    {...register('advancePercent')}
                   />
                 </FormField>
               </div>

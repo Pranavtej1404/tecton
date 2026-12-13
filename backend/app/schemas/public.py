@@ -19,6 +19,9 @@ class PublicTurfResponse(BaseModel):
     slot_duration_minutes: int
     temp_lock_minutes: int
     cancellation_cutoff_hours: int
+    hourly_rate_inr: int = 1000
+    advance_percent: int = 20
+    upi_payment_enabled: bool = False
     surface_spec: str
     turf_dimensions: str
     facility_notes: dict[str, str]
@@ -55,6 +58,14 @@ class LockResponse(BaseModel):
     hours: list[int]
     expires_at: datetime
     ttl_seconds: int
+    hourly_rate_inr: int = 1000
+    total_amount_inr: int = 0
+    advance_percent: int = 20
+    advance_amount_inr: int = 0
+    payment_ref: str = ""
+    upi_id: str = ""
+    upi_payee_name: str = ""
+    upi_uri: str = ""
 
 
 class ReleaseLockRequest(BaseModel):
@@ -66,6 +77,7 @@ class CreateBookingRequest(BaseModel):
     lock_token: str = Field(..., min_length=8)
     customer_name: str | None = Field(default=None, max_length=120)
     mobile_number: str = Field(..., min_length=10, max_length=15)
+    utr_number: str | None = Field(default=None, max_length=64)
 
 
 class PublicBookingResponse(BaseModel):
@@ -81,6 +93,12 @@ class PublicBookingResponse(BaseModel):
     cancellation_eligible: bool
     cancellation_cutoff_hours: int
     eligibility_reason: str
+    total_amount_inr: int = 0
+    advance_amount_inr: int = 0
+    balance_amount_inr: int = 0
+    payment_status: str = "not_required"
+    payment_ref: str | None = None
+    utr_number: str | None = None
 
 
 class BookingLookupRequest(BaseModel):

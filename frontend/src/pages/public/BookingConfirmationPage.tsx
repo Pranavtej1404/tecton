@@ -166,6 +166,55 @@ export function BookingConfirmationPage() {
                     <StatusBadge tone={bookingQuery.data.status} />
                   </dd>
                 </div>
+                {(bookingQuery.data.total_amount_inr ?? 0) > 0 && (
+                  <>
+                    <div className="py-3 flex justify-between gap-3">
+                      <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
+                        Total Match Fee
+                      </dt>
+                      <dd className="font-mono tabular-nums">
+                        ₹{(bookingQuery.data.total_amount_inr ?? 0).toLocaleString('en-IN')}
+                      </dd>
+                    </div>
+                    {(bookingQuery.data.advance_amount_inr ?? 0) > 0 && (
+                      <>
+                        <div className="py-3 flex justify-between gap-3">
+                          <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
+                            Advance Submitted
+                          </dt>
+                          <dd className="font-mono font-semibold text-deep-pitch tabular-nums">
+                            ₹{(bookingQuery.data.advance_amount_inr ?? 0).toLocaleString('en-IN')} (
+                            {bookingQuery.data.payment_status === 'verified'
+                              ? 'Verified'
+                              : bookingQuery.data.payment_status === 'rejected'
+                                ? 'Rejected'
+                                : 'Pending Verification'}
+                            )
+                          </dd>
+                        </div>
+                        <div className="py-3 flex justify-between gap-3">
+                          <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
+                            Balance at Turf
+                          </dt>
+                          <dd className="font-mono tabular-nums">
+                            ₹{(bookingQuery.data.balance_amount_inr ?? 0).toLocaleString('en-IN')}
+                          </dd>
+                        </div>
+                      </>
+                    )}
+                    {bookingQuery.data.payment_ref && (
+                      <div className="py-3 flex justify-between gap-3">
+                        <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
+                          Payment Ref / UTR
+                        </dt>
+                        <dd className="font-mono text-right">
+                          {bookingQuery.data.payment_ref}
+                          {bookingQuery.data.utr_number ? ` · ${bookingQuery.data.utr_number}` : ''}
+                        </dd>
+                      </div>
+                    )}
+                  </>
+                )}
               </dl>
 
               <div className="pt-4 border-t border-boundary-sand flex flex-col sm:flex-row sm:items-center justify-between gap-3">

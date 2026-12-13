@@ -107,6 +107,19 @@ export function releaseAdminBookingSlots(
   );
 }
 
+export function verifyAdminBookingPayment(
+  idOrCode: string,
+  payload: { decision: 'verify' | 'reject'; note?: string },
+): Promise<AdminBookingItem> {
+  return apiRequest<AdminBookingItem>(
+    `/admin/bookings/${encodeURIComponent(idOrCode)}/verify-payment`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
+}
+
 export async function downloadAdminBookingsCsv(
   filters: AdminBookingsFilterParams = {},
 ): Promise<void> {
@@ -179,6 +192,8 @@ export function updateAdminSettings(payload: {
   operating_days: WeekdayKey[];
   temp_lock_minutes: number;
   cancellation_cutoff_hours: number;
+  hourly_rate_inr?: number;
+  advance_percent?: number;
 }): Promise<AdminSettingsResponse> {
   return apiRequest<AdminSettingsResponse>('/admin/settings', {
     method: 'PUT',

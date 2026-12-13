@@ -14,6 +14,7 @@ Reverse Proxy / CDN (Nginx, Caddy, or Managed Edge)
    ├── /*                ──▶ Frontend Static Assets (frontend/dist/, SPA fallback -> /index.html)
    └── /api/v1/*         ──▶ FastAPI + Uvicorn (--proxy-headers)
                                 │
+                                
                                 ▼
                          PostgreSQL 16+ (Managed or Private Instance)
 ```

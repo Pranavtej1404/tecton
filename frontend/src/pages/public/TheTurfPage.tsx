@@ -160,6 +160,15 @@ export function TheTurfPage() {
                     Turf Address
                   </span>
                   <p className="font-body text-body-md font-medium mt-0.5">{venue.venue_address}</p>
+                  <a
+                    href={VENUE_LOCATION.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-wider text-deep-pitch underline underline-offset-4 hover:text-cricket-red min-h-[36px]"
+                  >
+                    <span>Get Directions</span>
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
                 </div>
                 <div>
                   <span className="font-label text-label-sm uppercase text-secondary-ink">

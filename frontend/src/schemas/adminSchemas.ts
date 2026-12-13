@@ -45,6 +45,16 @@ export const adminSettingsSchema = z
       .int()
       .min(1, 'Minimum cancellation cutoff is 1 hour.')
       .max(48, 'Maximum cancellation cutoff is 48 hours.'),
+    hourlyRateInr: z.coerce
+      .number()
+      .int()
+      .min(0, 'Hourly rate cannot be negative.')
+      .max(50000, 'Hourly rate cannot exceed ₹50,000.'),
+    advancePercent: z.coerce
+      .number()
+      .int()
+      .min(0, 'Advance percentage must be 0–100.')
+      .max(100, 'Advance percentage must be 0–100.'),
     contactNumber: z
       .string()
       .trim()

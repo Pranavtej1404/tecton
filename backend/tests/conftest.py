@@ -8,11 +8,18 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import rate_limiter
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import hash_password
 from app.main import app
 from app.models import AdminUser, Base
 from app.services.settings_service import get_or_create_app_settings
+
+
+@pytest.fixture(autouse=True)
+def _reset_upi_config_for_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Default UPI_ID to empty in tests unless a test explicitly enables UPI."""
+    monkeypatch.setattr(settings, "UPI_ID", "")
 
 
 @pytest.fixture()

@@ -22,6 +22,8 @@ def get_or_create_app_settings(db: Session) -> AppSettings:
             slot_duration_minutes=env_settings.DEFAULT_SLOT_DURATION_MINUTES,
             temp_lock_minutes=env_settings.DEFAULT_TEMP_LOCK_MINUTES,
             cancellation_cutoff_hours=env_settings.DEFAULT_CANCELLATION_CUTOFF_HOURS,
+            hourly_rate_inr=env_settings.DEFAULT_HOURLY_RATE_INR,
+            advance_percent=env_settings.DEFAULT_ADVANCE_PERCENT,
             surface_spec="FIFA Certified Turf",
             turf_dimensions="80 × 40 ft (3,200 sq ft)",
             facility_notes=default_facility_notes(),
@@ -57,6 +59,10 @@ def update_app_settings(
     row.slot_duration_minutes = 60  # Fixed in v1
     row.temp_lock_minutes = payload.temp_lock_minutes
     row.cancellation_cutoff_hours = payload.cancellation_cutoff_hours
+    if payload.hourly_rate_inr is not None:
+        row.hourly_rate_inr = payload.hourly_rate_inr
+    if payload.advance_percent is not None:
+        row.advance_percent = payload.advance_percent
     if payload.surface_spec is not None:
         row.surface_spec = payload.surface_spec.strip() or "FIFA Certified Turf"
     if payload.turf_dimensions is not None:
@@ -77,6 +83,8 @@ def update_app_settings(
             "operating_days": row.operating_days,
             "temp_lock_minutes": row.temp_lock_minutes,
             "cancellation_cutoff_hours": row.cancellation_cutoff_hours,
+            "hourly_rate_inr": row.hourly_rate_inr,
+            "advance_percent": row.advance_percent,
         },
     )
     db.commit()

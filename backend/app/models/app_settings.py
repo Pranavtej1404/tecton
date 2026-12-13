@@ -31,6 +31,8 @@ class AppSettings(Base):
             "cancellation_cutoff_hours >= 1 AND cancellation_cutoff_hours <= 48",
             name="cutoff_range",
         ),
+        CheckConstraint("hourly_rate_inr >= 0", name="hourly_rate_non_negative"),
+        CheckConstraint("advance_percent >= 0 AND advance_percent <= 100", name="advance_percent_range"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
@@ -55,6 +57,8 @@ class AppSettings(Base):
     slot_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
     temp_lock_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     cancellation_cutoff_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    hourly_rate_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=1000)
+    advance_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
     surface_spec: Mapped[str] = mapped_column(
         String(120),
         nullable=False,

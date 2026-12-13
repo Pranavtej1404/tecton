@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '@/App';
+import { SlotGrid } from '@/components/booking/SlotGrid';
 import { ImageFrame } from '@/components/ui/ImageFrame';
 import { normalizeApiBaseUrl } from '@/config/env';
 import { getAdminAccessToken, setAdminAccessToken } from '@/services/apiClient';
@@ -93,6 +94,27 @@ describe('Slot contiguous rules & UI fallbacks', () => {
     fireEvent.error(img);
     expect(screen.getByText(/Tecton Turf Venue Visual/i)).toBeInTheDocument();
   });
+
+  it('collapses past slots by default and reveals them on toggle', async () => {
+    const user = userEvent.setup();
+    render(
+      <SlotGrid
+        collapsePastByDefault
+        selectedHours={[]}
+        onToggleSlot={() => {}}
+        slots={[
+          { hour: 10, label: '10:00 – 11:00', state: 'blocked', isPast: true, isSelectable: false },
+          { hour: 19, label: '19:00 – 20:00', state: 'available', isPast: false, isSelectable: true },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/1 earlier slot\(s\) passed/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /10:00 – 11:00/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /19:00 – 20:00/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Show Past/i }));
+    expect(screen.getByRole('button', { name: /10:00 – 11:00/i })).toBeInTheDocument();
+  });
 });
 
 describe('Integrated Customer Flows (Sprint 6–8)', () => {
@@ -111,6 +133,10 @@ describe('Integrated Customer Flows (Sprint 6–8)', () => {
       'https://www.google.com/maps?q=13.118905,77.631433&z=16&output=embed',
     );
     expect(screen.getByRole('link', { name: /Open in Google Maps/i })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/?api=1&query=13.118905,77.631433',
+    );
+    expect(screen.getByRole('link', { name: /Get Directions/i })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=13.118905,77.631433',
     );
@@ -184,6 +210,8 @@ describe('Integrated Customer Flows (Sprint 6–8)', () => {
 
     await user.click(screen.getByRole('button', { name: /18:00 – 19:00/i }));
     await user.click(screen.getByRole('button', { name: /19:00 – 20:00/i }));
+    expect(screen.getByRole('region', { name: /Selected slot summary/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tomorrow/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Hold Selected Slots/i }));
 
     expect(await screen.findByText(/Slots Temporarily Locked/i)).toBeInTheDocument();
@@ -538,5 +566,185 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
     await user.click(screen.getByRole('checkbox', { name: /Select/i }));
     await user.click(screen.getByRole('button', { name: /^Block Selected$/i }));
     expect(await screen.findByText(/Blocked selected slot\(s\)/i)).toBeInTheDocument();
+  });
+
+  it('displays 20% UPI QR, app redirect link, payment ref, and admin payment verification', async () => {
+    const user = userEvent.setup();
+    const lockExpires = new Date(Date.now() + 9 * 60 * 1000).toISOString();
+
+    mockFetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/public/turf')) {
+        return jsonResponse({
+          ...SAMPLE_TURF,
+          hourly_rate_inr: 1000,
+          advance_percent: 20,
+          upi_payment_enabled: true,
+        });
+      }
+      if (url.includes('/public/slots/availability')) {
+        return jsonResponse(SAMPLE_AVAILABILITY);
+      }
+      if (url.includes('/public/slots/locks') && init?.method === 'POST') {
+        return jsonResponse(
+          {
+            lock_group_id: 'lock-upi-1',
+            lock_token: 'tok-upi-1234',
+            date: '2026-12-10',
+            hours: [18, 19],
+            expires_at: lockExpires,
+            ttl_seconds: 600,
+            hourly_rate_inr: 1000,
+            total_amount_inr: 2000,
+            advance_percent: 20,
+            advance_amount_inr: 400,
+            payment_ref: 'TTPAY-9F2A11',
+            upi_id: 'tectonturf@okaxis',
+            upi_payee_name: 'Tecton Turf',
+            upi_uri:
+              'upi://pay?pa=tectonturf%40okaxis&pn=Tecton%20Turf&am=400.00&cu=INR&tn=TTPAY-9F2A11&tr=TTPAY-9F2A11',
+          },
+          201,
+        );
+      }
+      if (url.endsWith('/public/bookings') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body));
+        expect(body.utr_number).toBe('435128901234');
+        return jsonResponse(
+          {
+            booking_code: 'TT-20261210-UPI001',
+            customer_name: 'UPI Guest',
+            masked_mobile: '+91 ••••••4821',
+            date: '2026-12-10',
+            start_time: '18:00',
+            end_time: '20:00',
+            duration_label: '2 Hours (2 Slots)',
+            slot_count: 2,
+            status: 'confirmed',
+            cancellation_eligible: true,
+            cancellation_cutoff_hours: 2,
+            eligibility_reason: 'Eligible',
+            total_amount_inr: 2000,
+            advance_amount_inr: 400,
+            balance_amount_inr: 1600,
+            payment_status: 'pending_verification',
+            payment_ref: 'TTPAY-9F2A11',
+            utr_number: '435128901234',
+          },
+          201,
+        );
+      }
+      if (url.includes('/public/bookings/TT-20261210-UPI001')) {
+        return jsonResponse({
+          booking_code: 'TT-20261210-UPI001',
+          customer_name: 'UPI Guest',
+          masked_mobile: '+91 ••••••4821',
+          date: '2026-12-10',
+          start_time: '18:00',
+          end_time: '20:00',
+          duration_label: '2 Hours (2 Slots)',
+          slot_count: 2,
+          status: 'confirmed',
+          cancellation_eligible: true,
+          cancellation_cutoff_hours: 2,
+          eligibility_reason: 'Eligible',
+          total_amount_inr: 2000,
+          advance_amount_inr: 400,
+          balance_amount_inr: 1600,
+          payment_status: 'pending_verification',
+          payment_ref: 'TTPAY-9F2A11',
+          utr_number: '435128901234',
+        });
+      }
+      if (url.includes('/admin/auth/me')) {
+        return jsonResponse({
+          id: 'adm-1',
+          username: 'pranavtej',
+          email: 'npranavtej@gmail.com',
+          full_name: 'Pranav Tej',
+          is_active: true,
+        });
+      }
+      if (url.includes('/verify-payment') && init?.method === 'POST') {
+        return jsonResponse({
+          id: 'b-upi-1',
+          booking_code: 'TT-20261210-UPI001',
+          customer_name: 'UPI Guest',
+          mobile_number: '9820144821',
+          date: '2026-12-10',
+          start_hour: 18,
+          end_hour: 20,
+          start_time: '18:00',
+          end_time: '20:00',
+          slot_count: 2,
+          status: 'confirmed',
+          source: 'online',
+          slots_active: true,
+          payment_status: 'verified',
+          payment_provider: 'upi_qr',
+          payment_ref: 'TTPAY-9F2A11',
+          utr_number: '435128901234',
+          total_amount_inr: 2000,
+          advance_amount_inr: 400,
+          cancellation_reason: null,
+          cancelled_at: null,
+          created_at: new Date().toISOString(),
+        });
+      }
+      if (url.includes('/admin/bookings')) {
+        return jsonResponse([
+          {
+            id: 'b-upi-1',
+            booking_code: 'TT-20261210-UPI001',
+            customer_name: 'UPI Guest',
+            mobile_number: '9820144821',
+            date: '2026-12-10',
+            start_hour: 18,
+            end_hour: 20,
+            start_time: '18:00',
+            end_time: '20:00',
+            slot_count: 2,
+            status: 'confirmed',
+            source: 'online',
+            slots_active: true,
+            payment_status: 'pending_verification',
+            payment_provider: 'upi_qr',
+            payment_ref: 'TTPAY-9F2A11',
+            utr_number: '435128901234',
+            total_amount_inr: 2000,
+            advance_amount_inr: 400,
+            cancellation_reason: null,
+            cancelled_at: null,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    const bookView = renderAtRoute('/book');
+    await user.click(await screen.findByRole('button', { name: /18:00 – 19:00/i }));
+    await user.click(screen.getByRole('button', { name: /19:00 – 20:00/i }));
+    await user.click(screen.getByRole('button', { name: /Hold & Pay 20% Advance/i }));
+
+    expect(await screen.findByLabelText(/UPI advance payment QR code/i)).toBeInTheDocument();
+    const upiLink = screen.getByRole('link', { name: /Pay ₹400 in UPI App/i });
+    expect(upiLink).toHaveAttribute('href', expect.stringContaining('TTPAY-9F2A11'));
+
+    await user.type(screen.getByLabelText(/Mobile Number/i), '9820144821');
+    await user.type(screen.getByLabelText(/UPI UTR \/ Transaction Ref ID/i), '435128901234');
+    await user.click(screen.getByRole('button', { name: /^Confirm Booking$/i }));
+
+    expect(await screen.findByText(/TT-20261210-UPI001/i)).toBeInTheDocument();
+    expect(screen.getByText(/TTPAY-9F2A11/i)).toBeInTheDocument();
+    bookView.unmount();
+
+    renderAtRoute('/admin/bookings');
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i });
+    await user.click(viewButtons[0]);
+    await user.click(await screen.findByRole('button', { name: /Verify Payment/i }));
+    expect(
+      await screen.findByText(/Verified 20% UPI advance for TT-20261210-UPI001/i),
+    ).toBeInTheDocument();
   });
 });

@@ -25,6 +25,9 @@ export interface PublicTurfInfo {
   slot_duration_minutes: number;
   temp_lock_minutes: number;
   cancellation_cutoff_hours: number;
+  hourly_rate_inr?: number;
+  advance_percent?: number;
+  upi_payment_enabled?: boolean;
   surface_spec: string;
   turf_dimensions: string;
   facility_notes: Record<string, string>;
@@ -54,6 +57,14 @@ export interface SlotLockResponse {
   hours: number[];
   expires_at: string;
   ttl_seconds: number;
+  hourly_rate_inr?: number;
+  total_amount_inr?: number;
+  advance_percent?: number;
+  advance_amount_inr?: number;
+  payment_ref?: string;
+  upi_id?: string;
+  upi_payee_name?: string;
+  upi_uri?: string;
 }
 
 export interface PublicBookingResponse {
@@ -69,4 +80,10 @@ export interface PublicBookingResponse {
   cancellation_eligible: boolean;
   cancellation_cutoff_hours: number;
   eligibility_reason: string;
+  total_amount_inr?: number;
+  advance_amount_inr?: number;
+  balance_amount_inr?: number;
+  payment_status?: string;
+  payment_ref?: string | null;
+  utr_number?: string | null;
 }

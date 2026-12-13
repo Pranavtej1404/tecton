@@ -38,6 +38,7 @@ export function createPublicBooking(payload: {
   lock_token: string;
   customer_name?: string;
   mobile_number: string;
+  utr_number?: string;
 }): Promise<PublicBookingResponse> {
   return apiRequest<PublicBookingResponse>('/public/bookings', {
     method: 'POST',

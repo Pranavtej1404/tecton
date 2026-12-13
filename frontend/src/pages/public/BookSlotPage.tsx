@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
-import { Lock } from 'lucide-react';
+import { ArrowDown, Check, Copy, ExternalLink, Lock } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { BookingSummaryCard } from '@/components/booking/BookingSummaryCard';
 import { SlotGrid } from '@/components/booking/SlotGrid';
 import { SlotLegend } from '@/components/booking/SlotLegend';
 import { BookingProcessingPitch } from '@/components/cricket/BookingProcessingPitch';
 import { CricketBallMark } from '@/components/cricket/CricketBallMark';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClassName } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -25,20 +26,19 @@ import { ApiError } from '@/services/apiClient';
 import {
   createPublicBooking,
   createSlotLock,
+  fetchPublicTurf,
   fetchSlotAvailability,
   releaseSlotLock,
 } from '@/services/publicApi';
 import type { HourlySlot, SlotLockResponse } from '@/types/booking';
-import { formatDisplayDate, toggleContiguousSlot } from '@/utils/slots';
-
-function todayIsoKolkata(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
+import {
+  addDaysIso,
+  formatDisplayDate,
+  formatShortChipDate,
+  summarizeSelectedSlots,
+  todayIsoKolkata,
+  toggleContiguousSlot,
+} from '@/utils/slots';
 
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, seconds);
@@ -50,13 +50,26 @@ function formatCountdown(seconds: number): string {
 export function BookSlotPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const summaryRef = useRef<HTMLDivElement | null>(null);
   const minDate = useMemo(() => todayIsoKolkata(), []);
+  const quickDates = useMemo(
+    () => Array.from({ length: 7 }, (_, idx) => addDaysIso(minDate, idx)),
+    [minDate],
+  );
 
   const [selectedDate, setSelectedDate] = useState(minDate);
   const [selectedHours, setSelectedHours] = useState<number[]>([]);
   const [activeLock, setActiveLock] = useState<SlotLockResponse | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [bookingError, setBookingError] = useState<string | null>(null);
+  const [copiedField, setCopiedField] = useState<'ref' | 'upi' | null>(null);
+
+  const turfQuery = useQuery({
+    queryKey: ['public', 'turf'],
+    queryFn: fetchPublicTurf,
+    retry: false,
+    staleTime: 60_000,
+  });
 
   const availabilityQuery = useQuery({
     queryKey: ['public', 'availability', selectedDate],
@@ -115,6 +128,7 @@ export function BookSlotPage() {
     defaultValues: {
       customerName: '',
       mobileNumber: '',
+      utrNumber: '',
     },
   });
 
@@ -178,6 +192,21 @@ export function BookSlotPage() {
     lockMutation.mutate({ date: selectedDate, hours: selectedHours });
   };
 
+  const upiCheckoutRequired = Boolean(activeLock?.upi_uri && (activeLock.advance_amount_inr ?? 0) > 0);
+  const upiEnabledOnTurf = Boolean(turfQuery.data?.upi_payment_enabled);
+
+  const handleCopyText = async (value: string, field: 'ref' | 'upi') => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      }
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      setCopiedField(null);
+    }
+  };
+
   const onSubmit = async (values: GuestBookingFormValues) => {
     setBookingError(null);
     if (selectedHours.length === 0) {
@@ -192,6 +221,17 @@ export function BookSlotPage() {
           date: selectedDate,
           hours: selectedHours,
         });
+        if (lockToUse.upi_uri && (lockToUse.advance_amount_inr ?? 0) > 0) {
+          return;
+        }
+      }
+
+      const cleanUtr = values.utrNumber?.trim() || '';
+      if (lockToUse.upi_uri && (lockToUse.advance_amount_inr ?? 0) > 0 && cleanUtr.length < 6) {
+        setBookingError(
+          'Please complete the 20% UPI advance payment and enter your UTR / Transaction ID (min 6 characters).',
+        );
+        return;
       }
 
       await bookingMutation.mutateAsync({
@@ -199,6 +239,7 @@ export function BookSlotPage() {
         lock_token: lockToUse.lock_token,
         customer_name: values.customerName?.trim() || undefined,
         mobile_number: values.mobileNumber.trim(),
+        utr_number: cleanUtr || undefined,
       });
     } catch {
       // Errors handled via mutation onError callbacks
@@ -219,10 +260,22 @@ export function BookSlotPage() {
   }, [availabilityQuery.data, activeLock]);
 
   const isBusy = lockMutation.isPending || bookingMutation.isPending;
+  const selectionSummary = useMemo(
+    () => summarizeSelectedSlots(selectedHours),
+    [selectedHours],
+  );
+
+  const scrollToSummary = () => {
+    summaryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <PublicLayout>
-      <div className="max-w-[1360px] w-full mx-auto px-4 md:px-8 py-6 md:py-12 space-y-6">
+      <div
+        className={`max-w-[1360px] w-full mx-auto px-4 md:px-8 py-6 md:py-12 space-y-6 ${
+          selectedHours.length > 0 ? 'pb-24 lg:pb-12' : ''
+        }`}
+      >
         {/* Page Heading */}
         <div className="border-b border-boundary-sand pb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
@@ -262,9 +315,34 @@ export function BookSlotPage() {
                   mono
                   min={minDate}
                   value={selectedDate}
-                  onChange={(e) => handleDateChange(e.target.value)}
+                  onChange={(e) => {
+                    if (e.target.value) handleDateChange(e.target.value);
+                  }}
                 />
               </label>
+            </div>
+
+            <div
+              className="flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1"
+              aria-label="Quick date selection"
+            >
+              {quickDates.map((iso) => {
+                const active = iso === selectedDate;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => handleDateChange(iso)}
+                    className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-sm font-label text-label-sm uppercase tracking-wider border transition-colors ${
+                      active
+                        ? 'bg-deep-pitch text-on-deep-pitch border-deep-pitch'
+                        : 'bg-muted-beige text-deep-pitch border-boundary-sand hover:bg-warm-beige'
+                    }`}
+                  >
+                    {formatShortChipDate(iso, minDate)}
+                  </button>
+                );
+              })}
             </div>
 
             <SlotLegend />
@@ -304,6 +382,7 @@ export function BookSlotPage() {
                   slots={slots}
                   selectedHours={selectedHours}
                   onToggleSlot={handleToggleSlot}
+                  collapsePastByDefault
                 />
                 {selectedHours.length > 0 && !activeLock && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-boundary-sand">
@@ -325,7 +404,8 @@ export function BookSlotPage() {
           </Card>
 
           {/* Right Column: Match-Entry Slip */}
-          <Card emphasized className="lg:col-span-5 p-5 sm:p-6 flex flex-col gap-5 lg:sticky lg:top-24">
+          <div id="booking-summary" ref={summaryRef} className="lg:col-span-5 lg:sticky lg:top-24 scroll-mt-24">
+          <Card emphasized className="p-5 sm:p-6 flex flex-col gap-5">
             <div className="border-b-2 border-boundary-sand pb-4 flex items-center justify-between">
               <div>
                 <span className="font-label text-label-sm uppercase tracking-widest text-secondary-ink">
@@ -357,7 +437,84 @@ export function BookSlotPage() {
               </div>
             )}
 
-            <BookingSummaryCard date={selectedDate} selectedHours={selectedHours} />
+            <BookingSummaryCard
+              date={selectedDate}
+              selectedHours={selectedHours}
+              hourlyRateInr={activeLock?.hourly_rate_inr ?? turfQuery.data?.hourly_rate_inr}
+              advancePercent={activeLock?.advance_percent ?? turfQuery.data?.advance_percent}
+            />
+
+            {upiCheckoutRequired && activeLock && (
+              <div className="bg-muted-beige border-2 border-deep-pitch rounded-sm p-4 flex flex-col gap-3.5">
+                <div className="flex items-center justify-between gap-2 border-b border-boundary-sand pb-2.5">
+                  <div>
+                    <span className="font-label text-label-sm uppercase tracking-wider text-secondary-ink block">
+                      {activeLock.advance_percent ?? 20}% Advance Deposit
+                    </span>
+                    <span className="font-display text-display-md text-cricket-red tabular-nums">
+                      ₹{(activeLock.advance_amount_inr ?? 0).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-label text-label-sm uppercase text-secondary-ink block">
+                      Payment Ref
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(activeLock.payment_ref ?? '', 'ref')}
+                      className="inline-flex items-center gap-1 font-mono text-mono-sm font-bold text-deep-pitch underline underline-offset-4"
+                    >
+                      <span>{activeLock.payment_ref}</span>
+                      {copiedField === 'ref' ? (
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-center gap-2 bg-warm-beige border border-boundary-sand rounded-sm p-3">
+                  <QRCodeSVG
+                    value={activeLock.upi_uri!}
+                    size={168}
+                    level="M"
+                    includeMargin
+                    aria-label="UPI advance payment QR code"
+                  />
+                  <span className="font-body text-body-sm text-secondary-ink text-center">
+                    Scan with GPay, PhonePe, Paytm, or BHIM. Note{' '}
+                    <strong className="font-mono text-deep-pitch">{activeLock.payment_ref}</strong> is
+                    auto-attached.
+                  </span>
+                </div>
+
+                <a
+                  href={activeLock.upi_uri!}
+                  className={buttonClassName({ variant: 'secondary', fullWidth: true })}
+                >
+                  <span>
+                    Pay ₹{(activeLock.advance_amount_inr ?? 0).toLocaleString('en-IN')} in UPI App
+                  </span>
+                  <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                </a>
+
+                {activeLock.upi_id && (
+                  <div className="flex items-center justify-between gap-2 text-body-sm bg-warm-beige border border-boundary-sand rounded-sm px-3 py-2">
+                    <span className="font-mono text-mono-sm truncate">
+                      UPI: {activeLock.upi_id}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(activeLock.upi_id!, 'upi')}
+                      className="font-label text-label-sm uppercase text-deep-pitch underline shrink-0"
+                    >
+                      {copiedField === 'upi' ? 'Copied' : 'Copy UPI'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
               <FormField
@@ -393,6 +550,26 @@ export function BookSlotPage() {
                 />
               </FormField>
 
+              {upiCheckoutRequired && (
+                <FormField
+                  id="guest-utr"
+                  label="UPI UTR / Transaction Ref ID"
+                  required
+                  hint="Enter the 12-digit UTR or Transaction Reference from your UPI app after paying."
+                  error={errors.utrNumber?.message}
+                >
+                  <Input
+                    id="guest-utr"
+                    type="text"
+                    mono
+                    className="uppercase"
+                    placeholder="e.g. 435128901234"
+                    hasError={Boolean(errors.utrNumber)}
+                    {...register('utrNumber')}
+                  />
+                </FormField>
+              )}
+
               {bookingMutation.isPending && (
                 <BookingProcessingPitch label="Confirming booking with turf server..." />
               )}
@@ -400,23 +577,59 @@ export function BookSlotPage() {
               {bookingError && <InlineAlert tone="error">{bookingError}</InlineAlert>}
 
               <Button
-                type="submit"
+                type={!activeLock && upiEnabledOnTurf ? 'button' : 'submit'}
+                onClick={!activeLock && upiEnabledOnTurf ? handleHoldSlots : undefined}
                 variant="primary"
                 size="lg"
                 fullWidth
                 loading={isBusy}
                 disabled={isBusy || selectedHours.length === 0}
               >
-                {activeLock ? 'Confirm Booking' : 'Lock & Confirm Booking'}
+                {activeLock
+                  ? 'Confirm Booking'
+                  : upiEnabledOnTurf
+                    ? 'Hold & Pay 20% Advance'
+                    : 'Lock & Confirm Booking'}
               </Button>
 
               <p className="font-body text-body-sm text-secondary-ink text-center">
-                No online payment required. Slots are confirmed only after server verification.
+                {upiEnabledOnTurf || upiCheckoutRequired
+                  ? '20% UPI advance is verified against your Payment Ref & UTR. Balance is paid at the turf.'
+                  : 'No online payment required. Slots are confirmed only after server verification.'}
               </p>
             </form>
           </Card>
+          </div>
         </div>
       </div>
+
+      {/* Sticky Mobile Selection Bar */}
+      {selectedHours.length > 0 && (
+        <div
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-deep-pitch text-on-deep-pitch border-t-2 border-boundary-sand px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg flex items-center justify-between gap-3"
+          role="region"
+          aria-label="Selected slot summary"
+        >
+          <div className="min-w-0">
+            <div className="font-mono text-mono-md font-bold tabular-nums truncate">
+              {selectionSummary.startTime} – {selectionSummary.endTime}
+            </div>
+            <div className="font-label text-label-sm uppercase tracking-wider text-on-deep-pitch/85">
+              {activeLock
+                ? `Locked · ${formatCountdown(secondsLeft)}`
+                : selectionSummary.durationLabel}
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="md"
+            rightIcon={<ArrowDown className="w-4 h-4" aria-hidden="true" />}
+            onClick={scrollToSummary}
+          >
+            Continue
+          </Button>
+        </div>
+      )}
     </PublicLayout>
   );
 }

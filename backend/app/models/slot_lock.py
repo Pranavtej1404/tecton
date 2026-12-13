@@ -29,6 +29,7 @@ class SlotLock(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     lock_group_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
     lock_token: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    payment_ref: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     slot_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     hour_of_day: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

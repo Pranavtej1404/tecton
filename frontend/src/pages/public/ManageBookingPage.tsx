@@ -217,6 +217,23 @@ export function ManageBookingPage() {
                       {record.eligibility_reason}
                     </dd>
                   </div>
+                  {(record.advance_amount_inr ?? 0) > 0 && (
+                    <div className="py-3 flex justify-between gap-3">
+                      <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
+                        20% Advance / Ref
+                      </dt>
+                      <dd className="font-mono text-right">
+                        ₹{(record.advance_amount_inr ?? 0).toLocaleString('en-IN')} ·{' '}
+                        {record.payment_ref ?? '--'} (
+                        {record.payment_status === 'verified'
+                          ? 'Verified'
+                          : record.payment_status === 'rejected'
+                            ? 'Rejected'
+                            : 'Pending Verification'}
+                        )
+                      </dd>
+                    </div>
+                  )}
                 </dl>
 
                 {!record.cancellation_eligible && record.status === 'confirmed' && (
