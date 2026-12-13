@@ -6,6 +6,7 @@ import type {
   AdminDashboardResponse,
   AdminLoginResponse,
   AdminSettingsResponse,
+  AdminTempLockItem,
   AdminUser,
   WeekdayKey,
 } from '@/types/admin';
@@ -177,6 +178,26 @@ export function unblockAdminSlots(payload: {
       body: payload,
     },
   );
+}
+
+export function fetchAdminTempLocks(): Promise<AdminTempLockItem[]> {
+  return apiRequest<AdminTempLockItem[]>('/admin/bookings/locks');
+}
+
+export function releaseAdminTempLock(lockGroupId: string): Promise<{
+  lock_group_id: string;
+  date: string;
+  released_hours: number[];
+  payment_ref: string | null;
+}> {
+  return apiRequest<{
+    lock_group_id: string;
+    date: string;
+    released_hours: number[];
+    payment_ref: string | null;
+  }>(`/admin/bookings/locks/${encodeURIComponent(lockGroupId)}/release`, {
+    method: 'POST',
+  });
 }
 
 export function fetchAdminSettings(): Promise<AdminSettingsResponse> {

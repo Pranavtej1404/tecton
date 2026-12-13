@@ -14,11 +14,17 @@ from app.models.blocked_slot import BlockedSlot
 from app.models.booking import Booking
 from app.models.booking_slot import BookingSlot
 from app.models.slot_lock import SlotLock
-from app.schemas.admin import AdminActivityResponse, AdminBookingItem, AdminDashboardResponse
+from app.schemas.admin import (
+    AdminActivityResponse,
+    AdminBookingItem,
+    AdminDashboardResponse,
+    AdminTempLockItem,
+)
 from app.services.audit_service import record_audit_log
 from app.services.availability_service import get_public_availability, release_expired_locks
-from app.utils.booking_helpers import acquire_slot_advisory_locks
-from app.utils.time import format_hour_range, now_utc, pad_hour, today_local
+from app.services.settings_service import get_or_create_app_settings
+from app.utils.booking_helpers import acquire_slot_advisory_locks, calculate_booking_amounts
+from app.utils.time import ensure_utc, format_hour_range, now_utc, pad_hour, today_local
 
 
 def authenticate_admin(db: Session, identifier: str, password: str) -> AdminUser:
@@ -70,10 +76,119 @@ def to_admin_booking_item(booking: Booking) -> AdminBookingItem:
     )
 
 
+def list_active_temp_locks(db: Session, *, release_first: bool = True) -> list[AdminTempLockItem]:
+    """Return active non-expired guest checkout slot locks grouped by lock_group_id."""
+    if release_first:
+        release_expired_locks(db)
+        db.commit()
+
+    cfg = get_or_create_app_settings(db)
+    rows = db.scalars(
+        select(SlotLock)
+        .where(SlotLock.released_at.is_(None))
+        .order_by(SlotLock.slot_date.asc(), SlotLock.hour_of_day.asc(), SlotLock.created_at.asc())
+    ).all()
+
+    grouped: dict[uuid.UUID, list[SlotLock]] = {}
+    for row in rows:
+        grouped.setdefault(row.lock_group_id, []).append(row)
+
+    items: list[AdminTempLockItem] = []
+    for group_id, group_rows in grouped.items():
+        hours = sorted(r.hour_of_day for r in group_rows)
+        start_hour = hours[0]
+        end_hour = hours[-1] + 1
+        slot_count = len(hours)
+        total_amount_inr, advance_amount_inr = calculate_booking_amounts(
+            slot_count, cfg.hourly_rate_inr, cfg.advance_percent
+        )
+        first = group_rows[0]
+        items.append(
+            AdminTempLockItem(
+                lock_group_id=str(group_id),
+                payment_ref=first.payment_ref,
+                date=first.slot_date,
+                start_hour=start_hour,
+                end_hour=end_hour,
+                start_time=pad_hour(start_hour),
+                end_time=pad_hour(end_hour),
+                slot_count=slot_count,
+                total_amount_inr=total_amount_inr,
+                advance_amount_inr=advance_amount_inr,
+                expires_at=ensure_utc(first.expires_at),
+                created_at=ensure_utc(first.created_at),
+            )
+        )
+    return items
+
+
+def release_admin_temp_lock(
+    db: Session,
+    lock_group_id: str,
+    *,
+    admin_id: uuid.UUID,
+) -> dict[str, object]:
+    """Allow an admin to release an active temporary lock early so slots reopen immediately."""
+    try:
+        group_uuid = uuid.UUID(lock_group_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"detail": "Invalid lock identifier.", "code": "INVALID_LOCK_ID"},
+        ) from exc
+
+    release_expired_locks(db)
+    locks = db.scalars(
+        select(SlotLock).where(
+            SlotLock.lock_group_id == group_uuid,
+            SlotLock.released_at.is_(None),
+        )
+    ).all()
+    if not locks:
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "detail": "Temporary lock already expired or released.",
+                "code": "LOCK_NOT_FOUND",
+            },
+        )
+
+    current_utc = now_utc()
+    released_hours = sorted(lock.hour_of_day for lock in locks)
+    slot_date = locks[0].slot_date
+    payment_ref = locks[0].payment_ref
+    for lock in locks:
+        lock.released_at = current_utc
+
+    record_audit_log(
+        db,
+        actor_type="admin",
+        actor_id=str(admin_id),
+        action="temp_lock_released",
+        entity_type="slot_lock",
+        entity_id=str(group_uuid),
+        metadata={
+            "date": slot_date.isoformat(),
+            "hours": released_hours,
+            "payment_ref": payment_ref,
+        },
+    )
+    db.commit()
+    return {
+        "lock_group_id": str(group_uuid),
+        "date": slot_date.isoformat(),
+        "released_hours": released_hours,
+        "payment_ref": payment_ref,
+    }
+
+
 def get_dashboard_summary(db: Session) -> AdminDashboardResponse:
     today = today_local()
     availability = get_public_availability(db, today)
     available_count = sum(1 for s in availability.slots if s.is_selectable)
+    active_locks = list_active_temp_locks(db, release_first=False)
+    temp_locked_slots_count = sum(lock.slot_count for lock in active_locks)
 
     todays_bookings = db.scalars(
         select(Booking)
@@ -105,7 +220,9 @@ def get_dashboard_summary(db: Session) -> AdminDashboardResponse:
         available_slots_count=available_count,
         blocked_slots_count=len(blocked_today),
         cancelled_today_count=len(cancelled_today),
+        temp_locked_slots_count=temp_locked_slots_count,
         todays_schedule=[to_admin_booking_item(b) for b in todays_bookings],
+        active_locks=active_locks,
         recent_activity=[
             AdminActivityResponse(
                 id=str(log.id),

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, RefreshCw, Unlock } from 'lucide-react';
 import { SlotLegend } from '@/components/booking/SlotLegend';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -13,6 +13,7 @@ import {
   LoadingIndicator,
 } from '@/components/ui/StateFeedback';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useReleaseTempLock } from '@/hooks/useReleaseTempLock';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import {
   blockAdminSlots,
@@ -43,6 +44,7 @@ export function SlotCalendarPage() {
     text: string;
   } | null>(null);
   const [detailBooking, setDetailBooking] = useState<AdminBookingItem | null>(null);
+  const { releasingLockId, releaseLock } = useReleaseTempLock((fb) => setNotice(fb));
 
   const upcomingDates = useMemo(
     () => Array.from({ length: 7 }, (_, idx) => addDaysIso(todayIso, idx)),
@@ -488,7 +490,25 @@ export function SlotCalendarPage() {
                         </button>
                       </div>
                     ) : isLocked ? (
-                      <StatusBadge tone="locked" label="Locked" />
+                      <div className="flex items-center gap-2">
+                        <span className="md:hidden">
+                          <StatusBadge tone="locked" label="Temp Locked" />
+                        </span>
+                        {slot.lock_group_id ? (
+                          <Button
+                            variant="secondary"
+                            size="md"
+                            loading={releasingLockId === slot.lock_group_id}
+                            disabled={Boolean(releasingLockId)}
+                            leftIcon={<Unlock className="w-3.5 h-3.5" aria-hidden="true" />}
+                            onClick={() => releaseLock(slot.lock_group_id!)}
+                          >
+                            Release
+                          </Button>
+                        ) : (
+                          <StatusBadge tone="locked" label="Locked" />
+                        )}
+                      </div>
                     ) : (
                       <div className="flex items-center gap-2">
                         <span className="md:hidden">

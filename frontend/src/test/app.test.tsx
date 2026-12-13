@@ -313,6 +313,9 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
           recent_activity: [],
         });
       }
+      if (url.includes('/admin/bookings/locks')) {
+        return jsonResponse([]);
+      }
       if (url.includes('/admin/bookings')) {
         return jsonResponse([
           {
@@ -491,6 +494,9 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
           cancelled_at: null,
           created_at: new Date().toISOString(),
         });
+      }
+      if (url.includes('/admin/bookings/locks')) {
+        return jsonResponse([]);
       }
       if (url.includes('/admin/bookings')) {
         return jsonResponse([
@@ -691,6 +697,9 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
           created_at: new Date().toISOString(),
         });
       }
+      if (url.includes('/admin/bookings/locks')) {
+        return jsonResponse([]);
+      }
       if (url.includes('/admin/bookings')) {
         return jsonResponse([
           {
@@ -746,5 +755,78 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
     expect(
       await screen.findByText(/Verified 20% UPI advance for TT-20261210-UPI001/i),
     ).toBeInTheDocument();
+  });
+
+  it('displays active temp locks on Admin Dashboard and allows early release', async () => {
+    const user = userEvent.setup();
+    let released = false;
+
+    mockFetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/admin/auth/me')) {
+        return jsonResponse({
+          id: 'adm-1',
+          username: 'admin',
+          email: 'admin@tecton.local',
+          full_name: 'Secretary',
+          is_active: true,
+        });
+      }
+      if (url.includes('/admin/bookings/locks/lock-grp-99/release') && init?.method === 'POST') {
+        released = true;
+        return jsonResponse({
+          lock_group_id: 'lock-grp-99',
+          date: '2026-12-10',
+          released_hours: [18, 19],
+          payment_ref: 'TTPAY-77AB12',
+        });
+      }
+      if (url.includes('/admin/dashboard')) {
+        return jsonResponse({
+          date: '2026-12-10',
+          todays_bookings_count: 1,
+          upcoming_bookings_count: 0,
+          available_slots_count: released ? 16 : 14,
+          blocked_slots_count: 0,
+          cancelled_today_count: 0,
+          temp_locked_slots_count: released ? 0 : 2,
+          todays_schedule: [],
+          active_locks: released
+            ? []
+            : [
+                {
+                  lock_group_id: 'lock-grp-99',
+                  payment_ref: 'TTPAY-77AB12',
+                  date: '2026-12-10',
+                  start_hour: 18,
+                  end_hour: 20,
+                  start_time: '18:00',
+                  end_time: '20:00',
+                  slot_count: 2,
+                  total_amount_inr: 2000,
+                  advance_amount_inr: 400,
+                  expires_at: new Date(Date.now() + 8 * 60_000).toISOString(),
+                  created_at: new Date().toISOString(),
+                },
+              ],
+          recent_activity: [],
+        });
+      }
+      return jsonResponse([]);
+    });
+
+    renderAtRoute('/admin/dashboard');
+
+    expect(await screen.findByText(/Active Temp Locks \(Checkout Holds\)/i)).toBeInTheDocument();
+    expect(screen.getAllByText('TTPAY-77AB12').length).toBeGreaterThan(0);
+    expect(screen.getByText(/1 Active Hold/i)).toBeInTheDocument();
+
+    const releaseButtons = screen.getAllByRole('button', { name: /Release Lock/i });
+    await user.click(releaseButtons[0]);
+
+    expect(
+      await screen.findByText(/Released temporary lock \(TTPAY-77AB12\)/i),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/0 Active Holds/i)).toBeInTheDocument();
   });
 });

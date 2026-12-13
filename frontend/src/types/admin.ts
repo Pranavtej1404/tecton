@@ -51,6 +51,21 @@ export interface AdminActivityItem {
   created_at: string;
 }
 
+export interface AdminTempLockItem {
+  lock_group_id: string;
+  payment_ref: string | null;
+  date: string;
+  start_hour: number;
+  end_hour: number;
+  start_time: string;
+  end_time: string;
+  slot_count: number;
+  total_amount_inr: number;
+  advance_amount_inr: number;
+  expires_at: string;
+  created_at: string;
+}
+
 export interface AdminDashboardResponse {
   date: string;
   todays_bookings_count: number;
@@ -58,7 +73,9 @@ export interface AdminDashboardResponse {
   available_slots_count: number;
   blocked_slots_count: number;
   cancelled_today_count: number;
+  temp_locked_slots_count?: number;
   todays_schedule: AdminBookingItem[];
+  active_locks?: AdminTempLockItem[];
   recent_activity: AdminActivityItem[];
 }
 
@@ -71,6 +88,9 @@ export interface AdminCalendarResponse {
     state: Exclude<SlotState, 'selected'>;
     booking_code: string | null;
     customer_name: string | null;
+    lock_group_id?: string | null;
+    payment_ref?: string | null;
+    expires_at?: string | null;
     note: string;
   }>;
 }

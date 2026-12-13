@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Download, Plus, SlidersHorizontal } from 'lucide-react';
+import { ActiveTempLocksCard } from '@/components/admin/ActiveTempLocksCard';
 import { BookingSummaryCard } from '@/components/booking/BookingSummaryCard';
 import { SlotGrid } from '@/components/booking/SlotGrid';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,7 @@ import {
   LoadingIndicator,
 } from '@/components/ui/StateFeedback';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useReleaseTempLock } from '@/hooks/useReleaseTempLock';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { manualBookingSchema, type ManualBookingValues } from '@/schemas/adminSchemas';
 import {
@@ -26,6 +28,7 @@ import {
   downloadAdminBookingsCsv,
   fetchAdminBookings,
   fetchAdminCalendar,
+  fetchAdminTempLocks,
   releaseAdminBookingSlots,
   updateAdminBookingStatus,
   verifyAdminBookingPayment,
@@ -54,6 +57,8 @@ export function AdminBookingsPage() {
     null,
   );
 
+  const { releasingLockId, releaseLock } = useReleaseTempLock(setFeedback);
+
   const filterParams = useMemo(
     () => ({
       search: searchQuery,
@@ -67,6 +72,15 @@ export function AdminBookingsPage() {
   const bookingsQuery = useQuery({
     queryKey: ['admin', 'bookings', filterParams],
     queryFn: () => fetchAdminBookings(filterParams),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
+  });
+
+  const tempLocksQuery = useQuery({
+    queryKey: ['admin', 'locks'],
+    queryFn: fetchAdminTempLocks,
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
@@ -284,6 +298,13 @@ export function AdminBookingsPage() {
             {feedback.text}
           </InlineAlert>
         )}
+
+        <ActiveTempLocksCard
+          locks={tempLocksQuery.data ?? []}
+          onReleaseLock={releaseLock}
+          releasingLockId={releasingLockId}
+          hideWhenEmpty
+        />
 
         {/* Search & Filters */}
         <Card className="p-4 flex flex-col gap-3">

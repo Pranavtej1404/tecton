@@ -79,12 +79,30 @@ class AdminVerifyPaymentRequest(BaseModel):
     note: str | None = Field(default=None, max_length=255)
 
 
+class AdminTempLockItem(BaseModel):
+    lock_group_id: str
+    payment_ref: str | None = None
+    date: date
+    start_hour: int
+    end_hour: int
+    start_time: str
+    end_time: str
+    slot_count: int
+    total_amount_inr: int = 0
+    advance_amount_inr: int = 0
+    expires_at: datetime
+    created_at: datetime
+
+
 class AdminCalendarSlotItem(BaseModel):
     hour: int
     label: str
     state: SlotStateLiteral
     booking_code: str | None = None
     customer_name: str | None = None
+    lock_group_id: str | None = None
+    payment_ref: str | None = None
+    expires_at: datetime | None = None
     note: str
 
 
@@ -125,7 +143,9 @@ class AdminDashboardResponse(BaseModel):
     available_slots_count: int
     blocked_slots_count: int
     cancelled_today_count: int
+    temp_locked_slots_count: int = 0
     todays_schedule: list[AdminBookingItem]
+    active_locks: list[AdminTempLockItem] = Field(default_factory=list)
     recent_activity: list[AdminActivityResponse]
 
 

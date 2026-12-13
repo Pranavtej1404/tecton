@@ -615,3 +615,55 @@ def test_upi_advance_payment_flow_and_admin_verification(api_client, monkeypatch
         params={"date": target.isoformat()},
     ).json()
     assert next(s for s in avail_after["slots"] if s["hour"] == 20)["is_selectable"] is True
+
+
+def test_admin_dashboard_lists_and_releases_active_temp_locks(api_client, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "UPI_ID", "tectonturf@okaxis")
+    _login_admin(api_client)
+    target = _future_date(4)
+
+    lock = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={"date": target.isoformat(), "hours": [18, 19]},
+    )
+    assert lock.status_code == 201
+    lock_data = lock.json()
+
+    # Dashboard surfaces active temp lock count + group details
+    dash = api_client.get(f"{settings.API_V1_PREFIX}/admin/dashboard").json()
+    assert dash["temp_locked_slots_count"] == 2
+    assert len(dash["active_locks"]) == 1
+    assert dash["active_locks"][0]["lock_group_id"] == lock_data["lock_group_id"]
+    assert dash["active_locks"][0]["payment_ref"] == lock_data["payment_ref"]
+    assert dash["active_locks"][0]["advance_amount_inr"] == lock_data["advance_amount_inr"]
+
+    # Bookings locks endpoint & calendar also show the lock details
+    locks_list = api_client.get(f"{settings.API_V1_PREFIX}/admin/bookings/locks").json()
+    assert len(locks_list) == 1
+    assert locks_list[0]["payment_ref"] == lock_data["payment_ref"]
+
+    cal = api_client.get(
+        f"{settings.API_V1_PREFIX}/admin/calendar",
+        params={"date": target.isoformat()},
+    ).json()
+    locked_slot = next(s for s in cal["slots"] if s["hour"] == 18)
+    assert locked_slot["state"] == "locked"
+    assert locked_slot["lock_group_id"] == lock_data["lock_group_id"]
+    assert lock_data["payment_ref"] in locked_slot["note"]
+
+    # Admin releases temp lock early and slot reopens immediately
+    rel = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/bookings/locks/{lock_data['lock_group_id']}/release"
+    )
+    assert rel.status_code == 200
+    assert rel.json()["released_hours"] == [18, 19]
+
+    dash_after = api_client.get(f"{settings.API_V1_PREFIX}/admin/dashboard").json()
+    assert dash_after["temp_locked_slots_count"] == 0
+    assert dash_after["active_locks"] == []
+
+    avail_after = api_client.get(
+        f"{settings.API_V1_PREFIX}/public/slots/availability",
+        params={"date": target.isoformat()},
+    ).json()
+    assert next(s for s in avail_after["slots"] if s["hour"] == 18)["is_selectable"] is True

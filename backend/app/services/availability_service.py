@@ -26,6 +26,7 @@ from app.utils.booking_helpers import (
 from app.utils.time import (
     ensure_utc,
     format_hour_range,
+    get_app_tz,
     is_slot_in_past,
     now_local,
     now_utc,
@@ -348,12 +349,17 @@ def get_admin_calendar(db: Session, target_date: date) -> AdminCalendarResponse:
     blocked_map = {row[0]: row[1] for row in blocked_rows}
 
     locked_rows = db.execute(
-        select(SlotLock.hour_of_day, SlotLock.expires_at).where(
+        select(
+            SlotLock.hour_of_day,
+            SlotLock.lock_group_id,
+            SlotLock.payment_ref,
+            SlotLock.expires_at,
+        ).where(
             SlotLock.slot_date == target_date,
             SlotLock.released_at.is_(None),
         )
     ).all()
-    locked_map = {row[0]: row[1] for row in locked_rows}
+    locked_map = {row[0]: (str(row[1]), row[2], row[3]) for row in locked_rows}
 
     items: list[AdminCalendarSlotItem] = []
     for hour in range(open_h, close_h):
@@ -379,12 +385,22 @@ def get_admin_calendar(db: Session, target_date: date) -> AdminCalendarResponse:
                 )
             )
         elif hour in locked_map:
+            lock_group_id, payment_ref, expires_at = locked_map[hour]
+            local_expiry = ensure_utc(expires_at).astimezone(get_app_tz()).strftime("%H:%M")
+            lock_note = (
+                f"{payment_ref} · Temp hold (expires {local_expiry})"
+                if payment_ref
+                else f"Guest checkout lock active (expires {local_expiry})"
+            )
             items.append(
                 AdminCalendarSlotItem(
                     hour=hour,
                     label=format_hour_range(hour, hour + 1),
                     state="locked",
-                    note="Guest checkout lock active",
+                    lock_group_id=lock_group_id,
+                    payment_ref=payment_ref,
+                    expires_at=ensure_utc(expires_at),
+                    note=lock_note,
                 )
             )
         elif hour in cancelled_hours:

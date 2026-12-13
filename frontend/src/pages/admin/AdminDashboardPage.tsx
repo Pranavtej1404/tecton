@@ -1,14 +1,22 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { ActiveTempLocksCard } from '@/components/admin/ActiveTempLocksCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { EmptyState, ErrorState, LoadingIndicator } from '@/components/ui/StateFeedback';
+import { EmptyState, ErrorState, InlineAlert, LoadingIndicator } from '@/components/ui/StateFeedback';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useReleaseTempLock } from '@/hooks/useReleaseTempLock';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { fetchAdminDashboard } from '@/services/adminApi';
 import { formatDisplayDate } from '@/utils/slots';
 
 export function AdminDashboardPage() {
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    null,
+  );
+  const { releasingLockId, releaseLock } = useReleaseTempLock(setFeedback);
+
   const dashboardQuery = useQuery({
     queryKey: ['admin', 'dashboard'],
     queryFn: fetchAdminDashboard,
@@ -54,8 +62,8 @@ export function AdminDashboardPage() {
           />
         ) : (
           <>
-            {/* 5 Operational KPI Cards (no revenue/payment metrics) */}
-            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
+            {/* 6 Operational KPI Cards */}
+            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
               {[
                 {
                   label: "Today's Bookings",
@@ -74,6 +82,12 @@ export function AdminDashboardPage() {
                   value: dashboardQuery.data.available_slots_count,
                   variant: 'warm-beige' as const,
                   accent: 'text-deep-pitch',
+                },
+                {
+                  label: 'Temp Locked',
+                  value: dashboardQuery.data.temp_locked_slots_count ?? 0,
+                  variant: 'warm-beige' as const,
+                  accent: 'text-on-pitch-ochre',
                 },
                 {
                   label: 'Admin-Blocked',
@@ -100,6 +114,18 @@ export function AdminDashboardPage() {
                 </Card>
               ))}
             </section>
+
+            {feedback && (
+              <InlineAlert tone={feedback.tone} onDismiss={() => setFeedback(null)}>
+                {feedback.text}
+              </InlineAlert>
+            )}
+
+            <ActiveTempLocksCard
+              locks={dashboardQuery.data.active_locks ?? []}
+              onReleaseLock={releaseLock}
+              releasingLockId={releasingLockId}
+            />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 items-start">
               {/* Today's Schedule */}

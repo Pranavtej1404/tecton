@@ -12,14 +12,17 @@ from app.schemas.admin import (
     AdminManualBookingRequest,
     AdminReleaseSlotsRequest,
     AdminStatusUpdateRequest,
+    AdminTempLockItem,
     AdminVerifyPaymentRequest,
 )
 from app.services.admin_service import (
     cancel_admin_booking,
     export_bookings_csv,
     get_admin_booking_detail,
+    list_active_temp_locks,
     list_admin_bookings,
     release_admin_booking_slots,
+    release_admin_temp_lock,
     to_admin_booking_item,
     update_admin_booking_status,
     verify_admin_booking_payment,
@@ -82,6 +85,25 @@ def create_admin_manual_booking(
     """Create a manual phone/walk-in booking using the same slot availability & locking rules."""
     booking = create_manual_booking(db, payload, admin_id=admin.id)
     return to_admin_booking_item(booking)
+
+
+@router.get("/locks", response_model=list[AdminTempLockItem])
+def get_active_temp_locks(
+    _admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> list[AdminTempLockItem]:
+    """List active guest checkout temporary slot locks."""
+    return list_active_temp_locks(db)
+
+
+@router.post("/locks/{lock_group_id}/release")
+def post_release_temp_lock(
+    lock_group_id: str,
+    admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Release an active temporary slot lock early."""
+    return release_admin_temp_lock(db, lock_group_id, admin_id=admin.id)
 
 
 @router.get("/{booking_id_or_code}", response_model=AdminBookingItem)
