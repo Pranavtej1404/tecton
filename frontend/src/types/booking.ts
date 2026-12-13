@@ -57,6 +57,8 @@ export interface SlotLockResponse {
   hours: number[];
   expires_at: string;
   ttl_seconds: number;
+  customer_name?: string | null;
+  mobile_number?: string | null;
   hourly_rate_inr?: number;
   total_amount_inr?: number;
   advance_percent?: number;

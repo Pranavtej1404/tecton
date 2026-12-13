@@ -40,7 +40,13 @@ def lock_slots(
     db: Session = Depends(get_db),
 ) -> LockResponse:
     """Create a temporary server-side hold on contiguous 1-hour slots."""
-    return create_slot_lock(db, payload.date, payload.hours)
+    return create_slot_lock(
+        db,
+        payload.date,
+        payload.hours,
+        customer_name=payload.customer_name,
+        mobile_number=payload.mobile_number,
+    )
 
 
 @router.delete("/locks/{lock_group_id}", status_code=status.HTTP_204_NO_CONTENT)

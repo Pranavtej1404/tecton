@@ -19,6 +19,8 @@ export function fetchSlotAvailability(date: string): Promise<AvailabilityRespons
 export function createSlotLock(payload: {
   date: string;
   hours: number[];
+  customer_name?: string;
+  mobile_number?: string;
 }): Promise<SlotLockResponse> {
   return apiRequest<SlotLockResponse>('/public/slots/locks', {
     method: 'POST',

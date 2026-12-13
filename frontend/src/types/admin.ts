@@ -54,6 +54,8 @@ export interface AdminActivityItem {
 export interface AdminTempLockItem {
   lock_group_id: string;
   payment_ref: string | null;
+  customer_name?: string | null;
+  mobile_number?: string | null;
   date: string;
   start_hour: number;
   end_hour: number;
@@ -62,7 +64,9 @@ export interface AdminTempLockItem {
   slot_count: number;
   total_amount_inr: number;
   advance_amount_inr: number;
+  status?: 'active' | 'expired' | 'released';
   expires_at: string;
+  released_at?: string | null;
   created_at: string;
 }
 

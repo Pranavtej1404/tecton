@@ -61,6 +61,9 @@ export function ActiveTempLocksCard({
                     Window
                   </th>
                   <th className="px-5 py-3 font-label text-label-sm uppercase text-secondary-ink">
+                    Player & Mobile
+                  </th>
+                  <th className="px-5 py-3 font-label text-label-sm uppercase text-secondary-ink">
                     Payment Ref
                   </th>
                   <th className="px-5 py-3 font-label text-label-sm uppercase text-secondary-ink">
@@ -84,6 +87,14 @@ export function ActiveTempLocksCard({
                       </td>
                       <td className="px-5 py-3.5 font-mono text-mono-md font-medium tabular-nums">
                         {lock.start_time} – {lock.end_time}
+                      </td>
+                      <td className="px-5 py-3.5 text-body-sm">
+                        <div className="font-medium text-ink">
+                          {lock.customer_name || 'Guest Player'}
+                        </div>
+                        <div className="font-mono text-mono-sm text-secondary-ink">
+                          {lock.mobile_number ?? '—'}
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 font-mono text-mono-sm font-bold text-deep-pitch">
                         {lock.payment_ref ?? '—'}
@@ -125,6 +136,12 @@ export function ActiveTempLocksCard({
                       <div className="font-mono text-mono-sm font-bold">
                         {formatDisplayDate(lock.date)} · {lock.start_time} – {lock.end_time}
                       </div>
+                      {(lock.customer_name || lock.mobile_number) && (
+                        <div className="font-body text-body-sm text-ink mt-0.5">
+                          {lock.customer_name || 'Guest Player'}{' '}
+                          {lock.mobile_number ? `· ${lock.mobile_number}` : ''}
+                        </div>
+                      )}
                       <div className="font-mono text-mono-sm text-secondary-ink mt-0.5">
                         Ref: <strong className="text-deep-pitch">{lock.payment_ref ?? '—'}</strong> ·
                         Expires {formatExpiryClock(lock.expires_at)}

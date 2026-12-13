@@ -313,6 +313,28 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
           recent_activity: [],
         });
       }
+      if (url.includes('/admin/bookings/locks/history')) {
+        return jsonResponse([
+          {
+            lock_group_id: 'lock-exp-1',
+            payment_ref: 'TTPAY-EXP001',
+            customer_name: 'Timeout Guest',
+            mobile_number: '9820199911',
+            date: '2026-12-10',
+            start_hour: 20,
+            end_hour: 21,
+            start_time: '20:00',
+            end_time: '21:00',
+            slot_count: 1,
+            total_amount_inr: 1000,
+            advance_amount_inr: 200,
+            status: 'expired',
+            expires_at: new Date(Date.now() - 120_000).toISOString(),
+            released_at: new Date(Date.now() - 120_000).toISOString(),
+            created_at: new Date(Date.now() - 720_000).toISOString(),
+          },
+        ]);
+      }
       if (url.includes('/admin/bookings/locks')) {
         return jsonResponse([]);
       }
@@ -495,6 +517,28 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
           created_at: new Date().toISOString(),
         });
       }
+      if (url.includes('/admin/bookings/locks/history')) {
+        return jsonResponse([
+          {
+            lock_group_id: 'lock-exp-1',
+            payment_ref: 'TTPAY-EXP001',
+            customer_name: 'Timeout Guest',
+            mobile_number: '9820199911',
+            date: '2026-12-10',
+            start_hour: 20,
+            end_hour: 21,
+            start_time: '20:00',
+            end_time: '21:00',
+            slot_count: 1,
+            total_amount_inr: 1000,
+            advance_amount_inr: 200,
+            status: 'expired',
+            expires_at: new Date(Date.now() - 120_000).toISOString(),
+            released_at: new Date(Date.now() - 120_000).toISOString(),
+            created_at: new Date(Date.now() - 720_000).toISOString(),
+          },
+        ]);
+      }
       if (url.includes('/admin/bookings/locks')) {
         return jsonResponse([]);
       }
@@ -592,6 +636,9 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
         return jsonResponse(SAMPLE_AVAILABILITY);
       }
       if (url.includes('/public/slots/locks') && init?.method === 'POST') {
+        const parsed = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        expect(parsed.customer_name).toBe('UPI Guest');
+        expect(parsed.mobile_number).toBe('9820144821');
         return jsonResponse(
           {
             lock_group_id: 'lock-upi-1',
@@ -600,6 +647,8 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
             hours: [18, 19],
             expires_at: lockExpires,
             ttl_seconds: 600,
+            customer_name: 'UPI Guest',
+            mobile_number: '9820144821',
             hourly_rate_inr: 1000,
             total_amount_inr: 2000,
             advance_percent: 20,
@@ -697,6 +746,28 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
           created_at: new Date().toISOString(),
         });
       }
+      if (url.includes('/admin/bookings/locks/history')) {
+        return jsonResponse([
+          {
+            lock_group_id: 'lock-exp-1',
+            payment_ref: 'TTPAY-EXP001',
+            customer_name: 'Timeout Guest',
+            mobile_number: '9820199911',
+            date: '2026-12-10',
+            start_hour: 20,
+            end_hour: 21,
+            start_time: '20:00',
+            end_time: '21:00',
+            slot_count: 1,
+            total_amount_inr: 1000,
+            advance_amount_inr: 200,
+            status: 'expired',
+            expires_at: new Date(Date.now() - 120_000).toISOString(),
+            released_at: new Date(Date.now() - 120_000).toISOString(),
+            created_at: new Date(Date.now() - 720_000).toISOString(),
+          },
+        ]);
+      }
       if (url.includes('/admin/bookings/locks')) {
         return jsonResponse([]);
       }
@@ -734,13 +805,21 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
     const bookView = renderAtRoute('/book');
     await user.click(await screen.findByRole('button', { name: /18:00 – 19:00/i }));
     await user.click(screen.getByRole('button', { name: /19:00 – 20:00/i }));
+
+    // Trying to hold slots without Name/Mobile stops and asks for contact first
+    await user.click(screen.getByRole('button', { name: /Hold & Pay 20% Advance/i }));
+    expect(
+      await screen.findByText(/Enter your name \(min 2 characters\) before locking slots/i),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Player Name/i), 'UPI Guest');
+    await user.type(screen.getByLabelText(/Mobile Number/i), '9820144821');
     await user.click(screen.getByRole('button', { name: /Hold & Pay 20% Advance/i }));
 
     expect(await screen.findByLabelText(/UPI advance payment QR code/i)).toBeInTheDocument();
     const upiLink = screen.getByRole('link', { name: /Pay ₹400 in UPI App/i });
     expect(upiLink).toHaveAttribute('href', expect.stringContaining('TTPAY-9F2A11'));
 
-    await user.type(screen.getByLabelText(/Mobile Number/i), '9820144821');
     await user.type(screen.getByLabelText(/UPI UTR \/ Transaction Ref ID/i), '435128901234');
     await user.click(screen.getByRole('button', { name: /^Confirm Booking$/i }));
 
@@ -749,6 +828,8 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
     bookView.unmount();
 
     renderAtRoute('/admin/bookings');
+    expect(await screen.findAllByText('TTPAY-EXP001')).not.toHaveLength(0);
+    expect(screen.getAllByText('Timeout Guest').length).toBeGreaterThan(0);
     const viewButtons = await screen.findAllByRole('button', { name: /^View$/i });
     await user.click(viewButtons[0]);
     await user.click(await screen.findByRole('button', { name: /Verify Payment/i }));

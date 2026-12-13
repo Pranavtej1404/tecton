@@ -254,7 +254,12 @@ def create_booking_from_lock(db: Session, payload: CreateBookingRequest) -> Publ
                 },
             )
 
-        customer = _get_or_create_customer(db, mobile, payload.customer_name)
+        resolved_name = (
+            payload.customer_name.strip()
+            if payload.customer_name and payload.customer_name.strip()
+            else locks[0].customer_name
+        )
+        customer = _get_or_create_customer(db, mobile, resolved_name)
         booking_code = generate_booking_code(target_date)
         while db.scalar(select(Booking.id).where(Booking.booking_code == booking_code)):
             booking_code = generate_booking_code(target_date)
@@ -262,7 +267,7 @@ def create_booking_from_lock(db: Session, payload: CreateBookingRequest) -> Publ
         booking = Booking(
             booking_code=booking_code,
             customer_id=customer.id,
-            customer_name_snapshot=payload.customer_name.strip() if payload.customer_name and payload.customer_name.strip() else None,
+            customer_name_snapshot=resolved_name,
             mobile_snapshot=mobile,
             booking_date=target_date,
             start_hour=hours[0],
@@ -292,6 +297,7 @@ def create_booking_from_lock(db: Session, payload: CreateBookingRequest) -> Publ
 
         for lock in locks:
             lock.released_at = current_utc
+            lock.converted_booking_code = booking.booking_code
 
         db.commit()
         db.refresh(booking)

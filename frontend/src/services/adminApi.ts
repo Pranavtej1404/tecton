@@ -184,6 +184,11 @@ export function fetchAdminTempLocks(): Promise<AdminTempLockItem[]> {
   return apiRequest<AdminTempLockItem[]>('/admin/bookings/locks');
 }
 
+export function fetchAdminTempLockHistory(search?: string): Promise<AdminTempLockItem[]> {
+  const qs = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+  return apiRequest<AdminTempLockItem[]>(`/admin/bookings/locks/history${qs}`);
+}
+
 export function releaseAdminTempLock(lockGroupId: string): Promise<{
   lock_group_id: string;
   date: string;

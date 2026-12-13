@@ -21,6 +21,7 @@ from app.services.admin_service import (
     get_admin_booking_detail,
     list_active_temp_locks,
     list_admin_bookings,
+    list_unconfirmed_expired_locks,
     release_admin_booking_slots,
     release_admin_temp_lock,
     to_admin_booking_item,
@@ -94,6 +95,16 @@ def get_active_temp_locks(
 ) -> list[AdminTempLockItem]:
     """List active guest checkout temporary slot locks."""
     return list_active_temp_locks(db)
+
+
+@router.get("/locks/history", response_model=list[AdminTempLockItem])
+def get_unconfirmed_locks_history(
+    search: str | None = Query(default=None),
+    _admin: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> list[AdminTempLockItem]:
+    """List expired or released temporary holds that never completed confirmation."""
+    return list_unconfirmed_expired_locks(db, search=search)
 
 
 @router.post("/locks/{lock_group_id}/release")

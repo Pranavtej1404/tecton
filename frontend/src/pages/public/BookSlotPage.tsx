@@ -122,6 +122,10 @@ export function BookSlotPage() {
   const {
     register,
     handleSubmit,
+    getValues,
+    trigger,
+    setError,
+    clearErrors,
     formState: { errors },
   } = useForm<GuestBookingFormValues>({
     resolver: zodResolver(guestBookingSchema),
@@ -184,16 +188,44 @@ export function BookSlotPage() {
     setSelectedHours((prev) => toggleContiguousSlot(prev, hour));
   };
 
-  const handleHoldSlots = () => {
+  const upiCheckoutRequired = Boolean(activeLock?.upi_uri && (activeLock.advance_amount_inr ?? 0) > 0);
+  const upiEnabledOnTurf = Boolean(turfQuery.data?.upi_payment_enabled);
+
+  const handleHoldSlots = async () => {
+    setBookingError(null);
     if (selectedHours.length === 0) {
       setBookingError('Select at least one available 1-hour slot first.');
       return;
     }
-    lockMutation.mutate({ date: selectedDate, hours: selectedHours });
-  };
 
-  const upiCheckoutRequired = Boolean(activeLock?.upi_uri && (activeLock.advance_amount_inr ?? 0) > 0);
-  const upiEnabledOnTurf = Boolean(turfQuery.data?.upi_payment_enabled);
+    const vals = getValues();
+    const cleanName = vals.customerName?.trim() ?? '';
+    const cleanMobile = vals.mobileNumber?.trim() ?? '';
+
+    if (upiEnabledOnTurf) {
+      let hasContactError = false;
+      if (cleanName.length < 2) {
+        setError('customerName', {
+          message: 'Enter your name (min 2 characters) before locking slots.',
+        });
+        hasContactError = true;
+      } else {
+        clearErrors('customerName');
+      }
+      const mobileValid = await trigger('mobileNumber');
+      if (!mobileValid || hasContactError) {
+        summaryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+
+    lockMutation.mutate({
+      date: selectedDate,
+      hours: selectedHours,
+      customer_name: cleanName || undefined,
+      mobile_number: cleanMobile || undefined,
+    });
+  };
 
   const handleCopyText = async (value: string, field: 'ref' | 'upi') => {
     try {
@@ -220,6 +252,8 @@ export function BookSlotPage() {
         lockToUse = await lockMutation.mutateAsync({
           date: selectedDate,
           hours: selectedHours,
+          customer_name: values.customerName?.trim() || undefined,
+          mobile_number: values.mobileNumber.trim(),
         });
         if (lockToUse.upi_uri && (lockToUse.advance_amount_inr ?? 0) > 0) {
           return;
@@ -444,82 +478,16 @@ export function BookSlotPage() {
               advancePercent={activeLock?.advance_percent ?? turfQuery.data?.advance_percent}
             />
 
-            {upiCheckoutRequired && activeLock && (
-              <div className="bg-muted-beige border-2 border-deep-pitch rounded-sm p-4 flex flex-col gap-3.5">
-                <div className="flex items-center justify-between gap-2 border-b border-boundary-sand pb-2.5">
-                  <div>
-                    <span className="font-label text-label-sm uppercase tracking-wider text-secondary-ink block">
-                      {activeLock.advance_percent ?? 20}% Advance Deposit
-                    </span>
-                    <span className="font-display text-display-md text-cricket-red tabular-nums">
-                      ₹{(activeLock.advance_amount_inr ?? 0).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-label text-label-sm uppercase text-secondary-ink block">
-                      Payment Ref
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText(activeLock.payment_ref ?? '', 'ref')}
-                      className="inline-flex items-center gap-1 font-mono text-mono-sm font-bold text-deep-pitch underline underline-offset-4"
-                    >
-                      <span>{activeLock.payment_ref}</span>
-                      {copiedField === 'ref' ? (
-                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-center gap-2 bg-warm-beige border border-boundary-sand rounded-sm p-3">
-                  <QRCodeSVG
-                    value={activeLock.upi_uri!}
-                    size={168}
-                    level="M"
-                    includeMargin
-                    aria-label="UPI advance payment QR code"
-                  />
-                  <span className="font-body text-body-sm text-secondary-ink text-center">
-                    Scan with GPay, PhonePe, Paytm, or BHIM. Note{' '}
-                    <strong className="font-mono text-deep-pitch">{activeLock.payment_ref}</strong> is
-                    auto-attached.
-                  </span>
-                </div>
-
-                <a
-                  href={activeLock.upi_uri!}
-                  className={buttonClassName({ variant: 'secondary', fullWidth: true })}
-                >
-                  <span>
-                    Pay ₹{(activeLock.advance_amount_inr ?? 0).toLocaleString('en-IN')} in UPI App
-                  </span>
-                  <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                </a>
-
-                {activeLock.upi_id && (
-                  <div className="flex items-center justify-between gap-2 text-body-sm bg-warm-beige border border-boundary-sand rounded-sm px-3 py-2">
-                    <span className="font-mono text-mono-sm truncate">
-                      UPI: {activeLock.upi_id}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText(activeLock.upi_id!, 'upi')}
-                      className="font-label text-label-sm uppercase text-deep-pitch underline shrink-0"
-                    >
-                      {copiedField === 'upi' ? 'Copied' : 'Copy UPI'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
               <FormField
                 id="guest-name"
-                label="Player Name (Optional)"
+                label={upiEnabledOnTurf ? 'Player Name' : 'Player Name (Optional)'}
+                required={upiEnabledOnTurf}
+                hint={
+                  upiEnabledOnTurf
+                    ? 'Required before generating your UPI payment reference & QR.'
+                    : undefined
+                }
                 error={errors.customerName?.message}
               >
                 <Input
@@ -535,7 +503,7 @@ export function BookSlotPage() {
                 id="guest-mobile"
                 label="Mobile Number"
                 required
-                hint="Required to generate and retrieve your Booking ID."
+                hint="Required to hold slots, pay advance, and retrieve your Booking ID."
                 error={errors.mobileNumber?.message}
               >
                 <Input
@@ -549,6 +517,78 @@ export function BookSlotPage() {
                   {...register('mobileNumber')}
                 />
               </FormField>
+
+              {upiCheckoutRequired && activeLock && (
+                <div className="bg-muted-beige border-2 border-deep-pitch rounded-sm p-4 flex flex-col gap-3.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-boundary-sand pb-2.5">
+                    <div>
+                      <span className="font-label text-label-sm uppercase tracking-wider text-secondary-ink block">
+                        {activeLock.advance_percent ?? 20}% Advance Deposit
+                      </span>
+                      <span className="font-display text-display-md text-cricket-red tabular-nums">
+                        ₹{(activeLock.advance_amount_inr ?? 0).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-label text-label-sm uppercase text-secondary-ink block">
+                        Payment Ref
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(activeLock.payment_ref ?? '', 'ref')}
+                        className="inline-flex items-center gap-1 font-mono text-mono-sm font-bold text-deep-pitch underline underline-offset-4"
+                      >
+                        <span>{activeLock.payment_ref}</span>
+                        {copiedField === 'ref' ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-2 bg-warm-beige border border-boundary-sand rounded-sm p-3">
+                    <QRCodeSVG
+                      value={activeLock.upi_uri!}
+                      size={168}
+                      level="M"
+                      includeMargin
+                      aria-label="UPI advance payment QR code"
+                    />
+                    <span className="font-body text-body-sm text-secondary-ink text-center">
+                      Scan with GPay, PhonePe, Paytm, or BHIM. Note{' '}
+                      <strong className="font-mono text-deep-pitch">{activeLock.payment_ref}</strong>{' '}
+                      is auto-attached.
+                    </span>
+                  </div>
+
+                  <a
+                    href={activeLock.upi_uri!}
+                    className={buttonClassName({ variant: 'secondary', fullWidth: true })}
+                  >
+                    <span>
+                      Pay ₹{(activeLock.advance_amount_inr ?? 0).toLocaleString('en-IN')} in UPI App
+                    </span>
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                  </a>
+
+                  {activeLock.upi_id && (
+                    <div className="flex items-center justify-between gap-2 text-body-sm bg-warm-beige border border-boundary-sand rounded-sm px-3 py-2">
+                      <span className="font-mono text-mono-sm truncate">
+                        UPI: {activeLock.upi_id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(activeLock.upi_id!, 'upi')}
+                        className="font-label text-label-sm uppercase text-deep-pitch underline shrink-0"
+                      >
+                        {copiedField === 'upi' ? 'Copied' : 'Copy UPI'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {upiCheckoutRequired && (
                 <FormField

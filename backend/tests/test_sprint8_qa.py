@@ -514,13 +514,28 @@ def test_upi_advance_payment_flow_and_admin_verification(api_client, monkeypatch
     assert turf["upi_payment_enabled"] is True
     assert turf["hourly_rate_inr"] == 1000
 
-    # 2. Customer locks 2 hours -> 20% of 2000 = 400
-    lock = api_client.post(
+    # 2. Locking requires customer name + mobile when UPI_ID is configured
+    missing_contact = api_client.post(
         f"{settings.API_V1_PREFIX}/public/slots/locks",
         json={"date": target.isoformat(), "hours": [18, 19]},
     )
+    assert missing_contact.status_code == 422
+    assert missing_contact.json()["code"] == "CUSTOMER_NAME_REQUIRED"
+
+    # Customer locks 2 hours with name & mobile -> 20% of 2000 = 400
+    lock = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={
+            "date": target.isoformat(),
+            "hours": [18, 19],
+            "customer_name": "UPI Player",
+            "mobile_number": "9820144821",
+        },
+    )
     assert lock.status_code == 201
     lock_data = lock.json()
+    assert lock_data["customer_name"] == "UPI Player"
+    assert lock_data["mobile_number"] == "9820144821"
     assert lock_data["total_amount_inr"] == 2000
     assert lock_data["advance_amount_inr"] == 400
     assert lock_data["payment_ref"].startswith("TTPAY-")
@@ -563,7 +578,12 @@ def test_upi_advance_payment_flow_and_admin_verification(api_client, monkeypatch
     # 5. Reusing same UTR for another booking fails with 409 DUPLICATE_UTR
     lock2 = api_client.post(
         f"{settings.API_V1_PREFIX}/public/slots/locks",
-        json={"date": target.isoformat(), "hours": [20]},
+        json={
+            "date": target.isoformat(),
+            "hours": [20],
+            "customer_name": "Second Player",
+            "mobile_number": "9820144899",
+        },
     ).json()
     dup_utr = api_client.post(
         f"{settings.API_V1_PREFIX}/public/bookings",
@@ -617,30 +637,42 @@ def test_upi_advance_payment_flow_and_admin_verification(api_client, monkeypatch
     assert next(s for s in avail_after["slots"] if s["hour"] == 20)["is_selectable"] is True
 
 
-def test_admin_dashboard_lists_and_releases_active_temp_locks(api_client, monkeypatch) -> None:
+def test_admin_dashboard_lists_and_releases_active_temp_locks(
+    api_client,
+    isolated_db_session,
+    monkeypatch,
+) -> None:
     monkeypatch.setattr(settings, "UPI_ID", "tectonturf@okaxis")
     _login_admin(api_client)
     target = _future_date(4)
 
     lock = api_client.post(
         f"{settings.API_V1_PREFIX}/public/slots/locks",
-        json={"date": target.isoformat(), "hours": [18, 19]},
+        json={
+            "date": target.isoformat(),
+            "hours": [18, 19],
+            "customer_name": "UPI Lock Player",
+            "mobile_number": "9820144821",
+        },
     )
     assert lock.status_code == 201
     lock_data = lock.json()
 
-    # Dashboard surfaces active temp lock count + group details
+    # Dashboard surfaces active temp lock count + contact & payment details
     dash = api_client.get(f"{settings.API_V1_PREFIX}/admin/dashboard").json()
     assert dash["temp_locked_slots_count"] == 2
     assert len(dash["active_locks"]) == 1
     assert dash["active_locks"][0]["lock_group_id"] == lock_data["lock_group_id"]
     assert dash["active_locks"][0]["payment_ref"] == lock_data["payment_ref"]
+    assert dash["active_locks"][0]["customer_name"] == "UPI Lock Player"
+    assert dash["active_locks"][0]["mobile_number"] == "9820144821"
     assert dash["active_locks"][0]["advance_amount_inr"] == lock_data["advance_amount_inr"]
 
     # Bookings locks endpoint & calendar also show the lock details
     locks_list = api_client.get(f"{settings.API_V1_PREFIX}/admin/bookings/locks").json()
     assert len(locks_list) == 1
     assert locks_list[0]["payment_ref"] == lock_data["payment_ref"]
+    assert locks_list[0]["mobile_number"] == "9820144821"
 
     cal = api_client.get(
         f"{settings.API_V1_PREFIX}/admin/calendar",
@@ -650,8 +682,9 @@ def test_admin_dashboard_lists_and_releases_active_temp_locks(api_client, monkey
     assert locked_slot["state"] == "locked"
     assert locked_slot["lock_group_id"] == lock_data["lock_group_id"]
     assert lock_data["payment_ref"] in locked_slot["note"]
+    assert "UPI Lock Player" in locked_slot["note"]
 
-    # Admin releases temp lock early and slot reopens immediately
+    # Admin releases temp lock early -> moves into unconfirmed lock history
     rel = api_client.post(
         f"{settings.API_V1_PREFIX}/admin/bookings/locks/{lock_data['lock_group_id']}/release"
     )
@@ -662,8 +695,42 @@ def test_admin_dashboard_lists_and_releases_active_temp_locks(api_client, monkey
     assert dash_after["temp_locked_slots_count"] == 0
     assert dash_after["active_locks"] == []
 
+    # Simulate another hold timing out after 10 minutes without booking confirmation
+    lock_timeout = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={
+            "date": target.isoformat(),
+            "hours": [20],
+            "customer_name": "Paid No Confirm",
+            "mobile_number": "9820199911",
+        },
+    ).json()
+    from app.models.slot_lock import SlotLock
+    from app.utils.time import now_utc
+
+    with isolated_db_session() as db:
+        rows = db.scalars(
+            select(SlotLock).where(SlotLock.payment_ref == lock_timeout["payment_ref"])
+        ).all()
+        past_exp = now_utc() - timedelta(minutes=2)
+        for row in rows:
+            row.expires_at = past_exp
+        db.commit()
+
+    history = api_client.get(f"{settings.API_V1_PREFIX}/admin/bookings/locks/history").json()
+    assert len(history) == 2
+    by_ref = api_client.get(
+        f"{settings.API_V1_PREFIX}/admin/bookings/locks/history",
+        params={"search": lock_timeout["payment_ref"]},
+    ).json()
+    assert len(by_ref) == 1
+    assert by_ref[0]["customer_name"] == "Paid No Confirm"
+    assert by_ref[0]["mobile_number"] == "9820199911"
+    assert by_ref[0]["status"] == "expired"
+
     avail_after = api_client.get(
         f"{settings.API_V1_PREFIX}/public/slots/availability",
         params={"date": target.isoformat()},
     ).json()
     assert next(s for s in avail_after["slots"] if s["hour"] == 18)["is_selectable"] is True
+    assert next(s for s in avail_after["slots"] if s["hour"] == 20)["is_selectable"] is True

@@ -21,6 +21,7 @@ from app.utils.booking_helpers import (
     build_upi_uri,
     calculate_booking_amounts,
     generate_payment_ref,
+    normalize_mobile,
     validate_contiguous_hours,
 )
 from app.utils.time import (
@@ -161,7 +162,13 @@ def get_public_availability(db: Session, target_date: date) -> AvailabilityRespo
     )
 
 
-def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockResponse:
+def create_slot_lock(
+    db: Session,
+    target_date: date,
+    hours: list[int],
+    customer_name: str | None = None,
+    mobile_number: str | None = None,
+) -> LockResponse:
     try:
         sorted_hours = validate_contiguous_hours(hours)
     except ValueError as exc:
@@ -172,6 +179,40 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
 
     cfg = get_or_create_app_settings(db)
     _validate_slots_within_schedule(cfg, target_date, sorted_hours)
+
+    total_amount_inr, advance_amount_inr = calculate_booking_amounts(
+        len(sorted_hours), cfg.hourly_rate_inr, cfg.advance_percent
+    )
+    upi_required = bool(settings.UPI_ID.strip() and advance_amount_inr > 0)
+
+    clean_name = customer_name.strip() if customer_name and customer_name.strip() else None
+    clean_mobile: str | None = None
+    if mobile_number and mobile_number.strip():
+        try:
+            clean_mobile = normalize_mobile(mobile_number)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"detail": str(exc), "code": "INVALID_MOBILE"},
+            ) from exc
+
+    if upi_required:
+        if not clean_name or len(clean_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "detail": "Please enter your name before holding slots for UPI payment.",
+                    "code": "CUSTOMER_NAME_REQUIRED",
+                },
+            )
+        if not clean_mobile:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "detail": "Please enter a valid 10-digit mobile number before holding slots for UPI payment.",
+                    "code": "MOBILE_REQUIRED",
+                },
+            )
 
     try:
         acquire_slot_advisory_locks(db, target_date, sorted_hours)
@@ -238,6 +279,8 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
                     lock_group_id=lock_group_id,
                     lock_token=lock_token,
                     payment_ref=payment_ref,
+                    customer_name=clean_name,
+                    mobile_number=clean_mobile,
                     slot_date=target_date,
                     hour_of_day=hour,
                     expires_at=expires_at,
@@ -254,9 +297,6 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
             },
         ) from exc
 
-    total_amount_inr, advance_amount_inr = calculate_booking_amounts(
-        len(sorted_hours), cfg.hourly_rate_inr, cfg.advance_percent
-    )
     clean_upi = settings.UPI_ID.strip()
     payee_name = settings.UPI_PAYEE_NAME.strip() or cfg.turf_name
     upi_uri = build_upi_uri(clean_upi, payee_name, advance_amount_inr, payment_ref)
@@ -268,6 +308,8 @@ def create_slot_lock(db: Session, target_date: date, hours: list[int]) -> LockRe
         hours=sorted_hours,
         expires_at=ensure_utc(expires_at),
         ttl_seconds=ttl_seconds,
+        customer_name=clean_name,
+        mobile_number=clean_mobile,
         hourly_rate_inr=cfg.hourly_rate_inr,
         total_amount_inr=total_amount_inr,
         advance_percent=cfg.advance_percent,
@@ -354,12 +396,16 @@ def get_admin_calendar(db: Session, target_date: date) -> AdminCalendarResponse:
             SlotLock.lock_group_id,
             SlotLock.payment_ref,
             SlotLock.expires_at,
+            SlotLock.customer_name,
+            SlotLock.mobile_number,
         ).where(
             SlotLock.slot_date == target_date,
             SlotLock.released_at.is_(None),
         )
     ).all()
-    locked_map = {row[0]: (str(row[1]), row[2], row[3]) for row in locked_rows}
+    locked_map = {
+        row[0]: (str(row[1]), row[2], row[3], row[4], row[5]) for row in locked_rows
+    }
 
     items: list[AdminCalendarSlotItem] = []
     for hour in range(open_h, close_h):
@@ -385,22 +431,20 @@ def get_admin_calendar(db: Session, target_date: date) -> AdminCalendarResponse:
                 )
             )
         elif hour in locked_map:
-            lock_group_id, payment_ref, expires_at = locked_map[hour]
+            lock_group_id, payment_ref, expires_at, lock_cname, lock_mobile = locked_map[hour]
             local_expiry = ensure_utc(expires_at).astimezone(get_app_tz()).strftime("%H:%M")
-            lock_note = (
-                f"{payment_ref} · Temp hold (expires {local_expiry})"
-                if payment_ref
-                else f"Guest checkout lock active (expires {local_expiry})"
-            )
+            contact_part = " · ".join(p for p in (lock_cname, lock_mobile) if p)
+            parts = [p for p in (payment_ref, contact_part, f"Temp hold (expires {local_expiry})") if p]
             items.append(
                 AdminCalendarSlotItem(
                     hour=hour,
                     label=format_hour_range(hour, hour + 1),
                     state="locked",
+                    customer_name=lock_cname,
                     lock_group_id=lock_group_id,
                     payment_ref=payment_ref,
                     expires_at=ensure_utc(expires_at),
-                    note=lock_note,
+                    note=" · ".join(parts),
                 )
             )
         elif hour in cancelled_hours:

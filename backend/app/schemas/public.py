@@ -49,6 +49,8 @@ class AvailabilityResponse(BaseModel):
 class CreateLockRequest(BaseModel):
     date: date
     hours: list[int] = Field(..., min_length=1, max_length=18)
+    customer_name: str | None = Field(default=None, max_length=120)
+    mobile_number: str | None = Field(default=None, max_length=15)
 
 
 class LockResponse(BaseModel):
@@ -58,6 +60,8 @@ class LockResponse(BaseModel):
     hours: list[int]
     expires_at: datetime
     ttl_seconds: int
+    customer_name: str | None = None
+    mobile_number: str | None = None
     hourly_rate_inr: int = 1000
     total_amount_inr: int = 0
     advance_percent: int = 20

@@ -82,6 +82,8 @@ class AdminVerifyPaymentRequest(BaseModel):
 class AdminTempLockItem(BaseModel):
     lock_group_id: str
     payment_ref: str | None = None
+    customer_name: str | None = None
+    mobile_number: str | None = None
     date: date
     start_hour: int
     end_hour: int
@@ -90,7 +92,9 @@ class AdminTempLockItem(BaseModel):
     slot_count: int
     total_amount_inr: int = 0
     advance_amount_inr: int = 0
+    status: Literal["active", "expired", "released"] = "active"
     expires_at: datetime
+    released_at: datetime | None = None
     created_at: datetime
 
 

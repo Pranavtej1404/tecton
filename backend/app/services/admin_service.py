@@ -76,19 +76,7 @@ def to_admin_booking_item(booking: Booking) -> AdminBookingItem:
     )
 
 
-def list_active_temp_locks(db: Session, *, release_first: bool = True) -> list[AdminTempLockItem]:
-    """Return active non-expired guest checkout slot locks grouped by lock_group_id."""
-    if release_first:
-        release_expired_locks(db)
-        db.commit()
-
-    cfg = get_or_create_app_settings(db)
-    rows = db.scalars(
-        select(SlotLock)
-        .where(SlotLock.released_at.is_(None))
-        .order_by(SlotLock.slot_date.asc(), SlotLock.hour_of_day.asc(), SlotLock.created_at.asc())
-    ).all()
-
+def _build_temp_lock_items(rows: list[SlotLock], cfg) -> list[AdminTempLockItem]:
     grouped: dict[uuid.UUID, list[SlotLock]] = {}
     for row in rows:
         grouped.setdefault(row.lock_group_id, []).append(row)
@@ -103,10 +91,21 @@ def list_active_temp_locks(db: Session, *, release_first: bool = True) -> list[A
             slot_count, cfg.hourly_rate_inr, cfg.advance_percent
         )
         first = group_rows[0]
+        expires_utc = ensure_utc(first.expires_at)
+        released_utc = ensure_utc(first.released_at) if first.released_at is not None else None
+        if released_utc is None:
+            lock_status = "active"
+        elif released_utc >= expires_utc:
+            lock_status = "expired"
+        else:
+            lock_status = "released"
+
         items.append(
             AdminTempLockItem(
                 lock_group_id=str(group_id),
                 payment_ref=first.payment_ref,
+                customer_name=first.customer_name,
+                mobile_number=first.mobile_number,
                 date=first.slot_date,
                 start_hour=start_hour,
                 end_hour=end_hour,
@@ -115,11 +114,63 @@ def list_active_temp_locks(db: Session, *, release_first: bool = True) -> list[A
                 slot_count=slot_count,
                 total_amount_inr=total_amount_inr,
                 advance_amount_inr=advance_amount_inr,
-                expires_at=ensure_utc(first.expires_at),
+                status=lock_status,  # type: ignore[arg-type]
+                expires_at=expires_utc,
+                released_at=released_utc,
                 created_at=ensure_utc(first.created_at),
             )
         )
     return items
+
+
+def list_active_temp_locks(db: Session, *, release_first: bool = True) -> list[AdminTempLockItem]:
+    """Return active non-expired guest checkout slot locks grouped by lock_group_id."""
+    if release_first:
+        release_expired_locks(db)
+        db.commit()
+
+    cfg = get_or_create_app_settings(db)
+    rows = db.scalars(
+        select(SlotLock)
+        .where(SlotLock.released_at.is_(None))
+        .order_by(SlotLock.slot_date.asc(), SlotLock.hour_of_day.asc(), SlotLock.created_at.asc())
+    ).all()
+    return _build_temp_lock_items(list(rows), cfg)
+
+
+def list_unconfirmed_expired_locks(
+    db: Session,
+    *,
+    search: str | None = None,
+    limit: int = 50,
+) -> list[AdminTempLockItem]:
+    """Return expired or released temporary locks that were never confirmed as a booking."""
+    release_expired_locks(db)
+    db.commit()
+
+    cfg = get_or_create_app_settings(db)
+    booked_refs_subquery = select(Booking.payment_ref).where(Booking.payment_ref.is_not(None))
+    stmt = (
+        select(SlotLock)
+        .where(
+            SlotLock.released_at.is_not(None),
+            SlotLock.converted_booking_code.is_(None),
+            or_(SlotLock.payment_ref.is_(None), ~SlotLock.payment_ref.in_(booked_refs_subquery)),
+        )
+        .order_by(SlotLock.released_at.desc(), SlotLock.created_at.desc(), SlotLock.hour_of_day.asc())
+    )
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                SlotLock.payment_ref.ilike(pattern),
+                SlotLock.mobile_number.ilike(pattern),
+                SlotLock.customer_name.ilike(pattern),
+            )
+        )
+
+    rows = db.scalars(stmt).all()
+    return _build_temp_lock_items(list(rows), cfg)[:limit]
 
 
 def release_admin_temp_lock(

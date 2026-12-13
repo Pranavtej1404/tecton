@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Download, Plus, SlidersHorizontal } from 'lucide-react';
 import { ActiveTempLocksCard } from '@/components/admin/ActiveTempLocksCard';
+import { ExpiredTempLocksCard } from '@/components/admin/ExpiredTempLocksCard';
 import { BookingSummaryCard } from '@/components/booking/BookingSummaryCard';
 import { SlotGrid } from '@/components/booking/SlotGrid';
 import { Button } from '@/components/ui/Button';
@@ -28,13 +29,14 @@ import {
   downloadAdminBookingsCsv,
   fetchAdminBookings,
   fetchAdminCalendar,
+  fetchAdminTempLockHistory,
   fetchAdminTempLocks,
   releaseAdminBookingSlots,
   updateAdminBookingStatus,
   verifyAdminBookingPayment,
 } from '@/services/adminApi';
 import { ApiError } from '@/services/apiClient';
-import type { AdminBookingItem } from '@/types/admin';
+import type { AdminBookingItem, AdminTempLockItem } from '@/types/admin';
 import type { BookingSource, BookingStatus, HourlySlot } from '@/types/booking';
 import { formatDisplayDate, todayIsoKolkata, toggleContiguousSlot } from '@/utils/slots';
 
@@ -85,6 +87,15 @@ export function AdminBookingsPage() {
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     refetchInterval: 15_000,
+  });
+
+  const expiredLocksQuery = useQuery({
+    queryKey: ['admin', 'locks', 'history', searchQuery],
+    queryFn: () => fetchAdminTempLockHistory(searchQuery),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
   });
 
   const manualCalendarQuery = useQuery({
@@ -213,11 +224,25 @@ export function AdminBookingsPage() {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<ManualBookingValues>({
     resolver: zodResolver(manualBookingSchema),
     defaultValues: { customerName: '', mobileNumber: '' },
   });
+
+  const handleRecoverExpiredLock = (lock: AdminTempLockItem) => {
+    setManualError(null);
+    setValue('customerName', lock.customer_name ?? '');
+    setValue('mobileNumber', lock.mobile_number ?? '');
+    setManualDate(lock.date);
+    const hoursRange = Array.from(
+      { length: Math.max(1, lock.end_hour - lock.start_hour) },
+      (_, idx) => lock.start_hour + idx,
+    );
+    setManualHours(hoursRange);
+    setManualModalOpen(true);
+  };
 
   const manualSlots: HourlySlot[] = useMemo(() => {
     if (!manualCalendarQuery.data) return [];
@@ -588,6 +613,12 @@ export function AdminBookingsPage() {
           </>
         )}
       </div>
+
+      <ExpiredTempLocksCard
+        locks={expiredLocksQuery.data ?? []}
+        searchQuery={searchQuery}
+        onRecoverBooking={handleRecoverExpiredLock}
+      />
 
       {/* Create Manual Booking Modal */}
       <ModalDialog
