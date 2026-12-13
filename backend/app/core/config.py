@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     DEFAULT_ADVANCE_PERCENT: int = 20
 
     # UPI advance payment settings (set UPI_ID here or via UPI_ID env var)
-    UPI_ID: str = "vinayakrajud@hdfcbank"
+    UPI_ID: str = "vinayakrajud@okhdfcbank"
     UPI_PAYEE_NAME: str = "Tecton Turf"
 
     # Rate limiting defaults (requests per window_seconds)
