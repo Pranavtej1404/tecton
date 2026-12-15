@@ -35,6 +35,10 @@ class Booking(TimestampMixin, Base):
     payment_ref: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     total_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     advance_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    original_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discount_percent: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    discount_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discount_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)

@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Index, SmallInteger, String, Uuid, func, text
+from sqlalchemy import CheckConstraint, Date, DateTime, Index, Integer, SmallInteger, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -33,6 +33,10 @@ class SlotLock(Base):
     customer_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     mobile_number: Mapped[str | None] = mapped_column(String(15), nullable=True, index=True)
     converted_booking_code: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    original_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discount_percent: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    discount_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discount_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
     slot_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     hour_of_day: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

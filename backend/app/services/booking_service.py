@@ -17,6 +17,7 @@ from app.schemas.admin import AdminManualBookingRequest
 from app.schemas.public import CreateBookingRequest, PublicBookingResponse
 from app.services.audit_service import record_audit_log
 from app.services.availability_service import _validate_slots_within_schedule, release_expired_locks
+from app.services.discount_service import calculate_discounted_pricing, list_active_discounts_for_date
 from app.services.settings_service import get_or_create_app_settings
 from app.utils.booking_helpers import (
     acquire_slot_advisory_locks,
@@ -84,6 +85,10 @@ def to_public_booking_response(booking: Booking, cutoff_hours: int) -> PublicBoo
         cancellation_eligible=eligible,
         cancellation_cutoff_hours=cutoff_hours,
         eligibility_reason=reason,
+        original_amount_inr=booking.original_amount_inr or total_inr,
+        discount_percent=booking.discount_percent,
+        discount_amount_inr=booking.discount_amount_inr,
+        discount_label=booking.discount_label,
         total_amount_inr=total_inr,
         advance_amount_inr=advance_inr,
         balance_amount_inr=max(0, total_inr - advance_inr),
@@ -172,9 +177,30 @@ def create_booking_from_lock(db: Session, payload: CreateBookingRequest) -> Publ
     validate_contiguous_hours(hours)
     _validate_slots_within_schedule(cfg, target_date, hours)
 
-    total_amount_inr, advance_amount_inr = calculate_booking_amounts(
-        len(hours), cfg.hourly_rate_inr, cfg.advance_percent
-    )
+    if locks[0].original_amount_inr > 0 or locks[0].discount_amount_inr > 0:
+        original_amount_inr = locks[0].original_amount_inr or (len(hours) * max(0, cfg.hourly_rate_inr))
+        discount_percent = locks[0].discount_percent
+        discount_amount_inr = locks[0].discount_amount_inr
+        discount_label = locks[0].discount_label
+        total_amount_inr = max(0, original_amount_inr - discount_amount_inr)
+        safe_adv_pct = max(0, min(100, cfg.advance_percent))
+        advance_amount_inr = (total_amount_inr * safe_adv_pct + 50) // 100
+    else:
+        date_discounts = list_active_discounts_for_date(db, target_date)
+        pricing = calculate_discounted_pricing(
+            date_discounts,
+            target_date,
+            hours,
+            cfg.hourly_rate_inr,
+            cfg.advance_percent,
+        )
+        original_amount_inr = pricing.original_amount_inr
+        discount_percent = pricing.discount_percent
+        discount_amount_inr = pricing.discount_amount_inr
+        discount_label = pricing.discount_label
+        total_amount_inr = pricing.total_amount_inr
+        advance_amount_inr = pricing.advance_amount_inr
+
     upi_required = bool(settings.UPI_ID.strip() and advance_amount_inr > 0)
     clean_utr: str | None = None
     if upi_required:
@@ -281,6 +307,10 @@ def create_booking_from_lock(db: Session, payload: CreateBookingRequest) -> Publ
             payment_ref=payment_ref,
             total_amount_inr=total_amount_inr,
             advance_amount_inr=advance_amount_inr if upi_required else 0,
+            original_amount_inr=original_amount_inr,
+            discount_percent=discount_percent,
+            discount_amount_inr=discount_amount_inr,
+            discount_label=discount_label,
         )
         db.add(booking)
         db.flush()
@@ -491,8 +521,13 @@ def create_manual_booking(
         while db.scalar(select(Booking.id).where(Booking.booking_code == booking_code)):
             booking_code = generate_booking_code(payload.date)
 
-        total_amount_inr, _ = calculate_booking_amounts(
-            len(sorted_hours), cfg.hourly_rate_inr, cfg.advance_percent
+        date_discounts = list_active_discounts_for_date(db, payload.date)
+        pricing = calculate_discounted_pricing(
+            date_discounts,
+            payload.date,
+            sorted_hours,
+            cfg.hourly_rate_inr,
+            cfg.advance_percent,
         )
         booking = Booking(
             booking_code=booking_code,
@@ -506,8 +541,12 @@ def create_manual_booking(
             status="confirmed",
             source="admin_manual",
             payment_status="not_required",
-            total_amount_inr=total_amount_inr,
+            total_amount_inr=pricing.total_amount_inr,
             advance_amount_inr=0,
+            original_amount_inr=pricing.original_amount_inr,
+            discount_percent=pricing.discount_percent,
+            discount_amount_inr=pricing.discount_amount_inr,
+            discount_label=pricing.discount_label,
             created_by_admin_id=admin_id,
         )
         db.add(booking)

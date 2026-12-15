@@ -845,3 +845,115 @@ def test_automated_admin_emails_via_resend_for_booking_lifecycle(
     assert len(sent_payloads) == 4
     assert f"Booking Cancelled: {booking_code}" in sent_payloads[-1]["json"]["subject"]
     assert "Rain cancellation" in sent_payloads[-1]["json"]["text"]
+
+
+def test_scheduled_discounts_reduce_slot_prices_and_upi_advance(api_client, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "UPI_ID", "vinayakrajud@okhdfcbank")
+    _login_admin(api_client)
+    d_start = _future_date(2)
+    d_end = _future_date(4)
+
+    # Create all-day 10% offer and midday 25% happy-hour offer (12:00-15:00)
+    all_day = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/discounts",
+        json={
+            "name": "Weekend Flat Offer",
+            "discount_percent": 10,
+            "start_date": d_start.isoformat(),
+            "end_date": d_end.isoformat(),
+        },
+    )
+    assert all_day.status_code == 201
+    all_day_id = all_day.json()["id"]
+    assert all_day.json()["time_window_label"] == "All Day"
+
+    happy_hr = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/discounts",
+        json={
+            "name": "Midday Happy Hour",
+            "discount_percent": 25,
+            "start_date": d_start.isoformat(),
+            "end_date": d_end.isoformat(),
+            "start_hour": 12,
+            "end_hour": 15,
+        },
+    )
+    assert happy_hr.status_code == 201
+    happy_id = happy_hr.json()["id"]
+    assert happy_hr.json()["time_window_label"] == "12:00 – 15:00"
+
+    # Dashboard & public turf expose scheduled active offers
+    dash = api_client.get(f"{settings.API_V1_PREFIX}/admin/dashboard").json()
+    assert len(dash["discounts"]) == 2
+    turf = api_client.get(f"{settings.API_V1_PREFIX}/public/turf").json()
+    assert len(turf["active_discounts"]) == 2
+
+    # Public availability reflects per-hour best discount
+    avail = api_client.get(
+        f"{settings.API_V1_PREFIX}/public/slots/availability",
+        params={"date": d_start.isoformat()},
+    ).json()
+    slot_14 = next(s for s in avail["slots"] if s["hour"] == 14)
+    slot_15 = next(s for s in avail["slots"] if s["hour"] == 15)
+    assert slot_14["base_price_inr"] == 1000
+    assert slot_14["discount_percent"] == 25
+    assert slot_14["effective_price_inr"] == 750
+    assert slot_14["discount_label"] == "Midday Happy Hour"
+    assert slot_15["discount_percent"] == 10
+    assert slot_15["effective_price_inr"] == 900
+
+    # Locking [14, 15] -> 750 + 900 = 1650 (saved 350 off 2000), 20% advance = 330
+    lock = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={
+            "date": d_start.isoformat(),
+            "hours": [14, 15],
+            "customer_name": "Promo Player",
+            "mobile_number": "9820144821",
+        },
+    )
+    assert lock.status_code == 201
+    lock_data = lock.json()
+    assert lock_data["original_amount_inr"] == 2000
+    assert lock_data["discount_amount_inr"] == 350
+    assert lock_data["total_amount_inr"] == 1650
+    assert lock_data["advance_amount_inr"] == 330
+    assert "am=330.00" in lock_data["upi_uri"]
+
+    # Confirm booking retains discounted amounts
+    booked = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock_data["lock_group_id"],
+            "lock_token": lock_data["lock_token"],
+            "customer_name": "Promo Player",
+            "mobile_number": "9820144821",
+            "utr_number": "554433221100",
+        },
+    )
+    assert booked.status_code == 201
+    b = booked.json()
+    assert b["original_amount_inr"] == 2000
+    assert b["discount_amount_inr"] == 350
+    assert b["total_amount_inr"] == 1650
+    assert b["advance_amount_inr"] == 330
+    assert b["balance_amount_inr"] == 1320
+
+    # Pausing & deleting discounts immediately restores full price on availability
+    paused = api_client.patch(
+        f"{settings.API_V1_PREFIX}/admin/discounts/{happy_id}",
+        json={"is_active": False},
+    )
+    assert paused.status_code == 200
+    assert paused.json()["is_active"] is False
+
+    deleted = api_client.delete(f"{settings.API_V1_PREFIX}/admin/discounts/{all_day_id}")
+    assert deleted.status_code == 204
+
+    avail_after = api_client.get(
+        f"{settings.API_V1_PREFIX}/public/slots/availability",
+        params={"date": d_start.isoformat()},
+    ).json()
+    slot_14_after = next(s for s in avail_after["slots"] if s["hour"] == 14)
+    assert slot_14_after["discount_percent"] == 0
+    assert slot_14_after["effective_price_inr"] == 1000

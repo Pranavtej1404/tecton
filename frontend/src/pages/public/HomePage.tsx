@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { MapPin } from 'lucide-react';
+import { MapPin, Percent } from 'lucide-react';
 import { CtaBoundaryCurve, HeroBoundaryArcs } from '@/components/cricket/BoundaryArcSvg';
 import { CricketBallMark } from '@/components/cricket/CricketBallMark';
 import { buttonClassName } from '@/components/ui/Button';
@@ -11,6 +11,7 @@ import { SectionHeading } from '@/components/ui/SectionHeading';
 import { FALLBACK_VENUE_PLACEHOLDERS, VENUE_MEDIA } from '@/config/media';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { fetchPublicTurf } from '@/services/publicApi';
+import { formatDisplayDate } from '@/utils/slots';
 
 const FACILITY_PREVIEWS = [
   {
@@ -124,6 +125,31 @@ export function HomePage() {
                 Explore the Turf
               </Link>
             </div>
+
+            {turfQuery.data?.active_discounts && turfQuery.data.active_discounts.length > 0 && (
+              <div className="bg-warm-beige border-2 border-cricket-red rounded-sm p-3.5 flex flex-col gap-2 max-w-md">
+                <div className="flex items-center gap-2 font-label text-label-sm uppercase tracking-wider text-cricket-red font-bold">
+                  <Percent className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Special Discount Offers Live</span>
+                </div>
+                <div className="space-y-1.5">
+                  {turfQuery.data.active_discounts.slice(0, 2).map((disc) => (
+                    <div
+                      key={disc.id}
+                      className="flex items-center justify-between gap-2 text-body-sm"
+                    >
+                      <span className="font-medium text-deep-pitch">
+                        {disc.name} · {formatDisplayDate(disc.start_date)} –{' '}
+                        {formatDisplayDate(disc.end_date)} ({disc.time_window_label})
+                      </span>
+                      <span className="px-2 py-0.5 rounded-sm bg-cricket-red text-on-cricket-red font-mono text-mono-sm font-bold shrink-0">
+                        {disc.discount_percent}% OFF
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Signature Turf Surface Anchor Card */}
             <Card paperTexture className="flex mt-1 sm:mt-2 p-3 sm:p-4 items-center gap-3 sm:gap-4 max-w-sm">

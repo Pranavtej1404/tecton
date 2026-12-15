@@ -46,6 +46,10 @@ class AdminBookingItem(BaseModel):
     payment_provider: str | None = None
     payment_ref: str | None = None
     utr_number: str | None = None
+    original_amount_inr: int = 0
+    discount_percent: int = 0
+    discount_amount_inr: int = 0
+    discount_label: str | None = None
     total_amount_inr: int = 0
     advance_amount_inr: int = 0
     cancellation_reason: str | None = None
@@ -90,6 +94,10 @@ class AdminTempLockItem(BaseModel):
     start_time: str
     end_time: str
     slot_count: int
+    original_amount_inr: int = 0
+    discount_percent: int = 0
+    discount_amount_inr: int = 0
+    discount_label: str | None = None
     total_amount_inr: int = 0
     advance_amount_inr: int = 0
     status: Literal["active", "expired", "released"] = "active"
@@ -140,6 +148,41 @@ class AdminActivityResponse(BaseModel):
     created_at: datetime
 
 
+class AdminDiscountItem(BaseModel):
+    id: str
+    name: str
+    discount_percent: int
+    start_date: date
+    end_date: date
+    start_hour: int | None = None
+    end_hour: int | None = None
+    time_window_label: str
+    is_active: bool
+    created_at: datetime
+
+
+class AdminCreateDiscountRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    discount_percent: int = Field(..., ge=1, le=100)
+    start_date: date
+    end_date: date
+    start_hour: int | None = Field(default=None, ge=0, le=23)
+    end_hour: int | None = Field(default=None, ge=1, le=24)
+    is_active: bool = True
+
+    @field_validator("end_date")
+    @classmethod
+    def validate_end_date(cls, v: date, info) -> date:
+        start = info.data.get("start_date")
+        if start is not None and v < start:
+            raise ValueError("End date cannot be earlier than start date.")
+        return v
+
+
+class AdminUpdateDiscountStatusRequest(BaseModel):
+    is_active: bool
+
+
 class AdminDashboardResponse(BaseModel):
     date: date
     todays_bookings_count: int
@@ -150,6 +193,7 @@ class AdminDashboardResponse(BaseModel):
     temp_locked_slots_count: int = 0
     todays_schedule: list[AdminBookingItem]
     active_locks: list[AdminTempLockItem] = Field(default_factory=list)
+    discounts: list[AdminDiscountItem] = Field(default_factory=list)
     recent_activity: list[AdminActivityResponse]
 
 

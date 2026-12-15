@@ -9,6 +9,17 @@ BookingStatusLiteral = Literal["confirmed", "cancelled", "completed", "expired",
 BookingSourceLiteral = Literal["online", "admin_manual"]
 
 
+class PublicDiscountItem(BaseModel):
+    id: str
+    name: str
+    discount_percent: int
+    start_date: date
+    end_date: date
+    start_hour: int | None = None
+    end_hour: int | None = None
+    time_window_label: str
+
+
 class PublicTurfResponse(BaseModel):
     turf_name: str
     venue_address: str
@@ -22,6 +33,7 @@ class PublicTurfResponse(BaseModel):
     hourly_rate_inr: int = 1000
     advance_percent: int = 20
     upi_payment_enabled: bool = False
+    active_discounts: list[PublicDiscountItem] = Field(default_factory=list)
     surface_spec: str
     turf_dimensions: str
     facility_notes: dict[str, str]
@@ -34,6 +46,10 @@ class PublicSlotItem(BaseModel):
     state: SlotStateLiteral
     is_past: bool = False
     is_selectable: bool
+    base_price_inr: int = 1000
+    discount_percent: int = 0
+    effective_price_inr: int = 1000
+    discount_label: str | None = None
 
 
 class AvailabilityResponse(BaseModel):
@@ -63,6 +79,10 @@ class LockResponse(BaseModel):
     customer_name: str | None = None
     mobile_number: str | None = None
     hourly_rate_inr: int = 1000
+    original_amount_inr: int = 0
+    discount_percent: int = 0
+    discount_amount_inr: int = 0
+    discount_label: str | None = None
     total_amount_inr: int = 0
     advance_percent: int = 20
     advance_amount_inr: int = 0
@@ -97,6 +117,10 @@ class PublicBookingResponse(BaseModel):
     cancellation_eligible: bool
     cancellation_cutoff_hours: int
     eligibility_reason: str
+    original_amount_inr: int = 0
+    discount_percent: int = 0
+    discount_amount_inr: int = 0
+    discount_label: str | None = None
     total_amount_inr: int = 0
     advance_amount_inr: int = 0
     balance_amount_inr: int = 0

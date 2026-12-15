@@ -35,6 +35,10 @@ export interface AdminBookingItem {
   payment_provider?: string | null;
   payment_ref?: string | null;
   utr_number?: string | null;
+  original_amount_inr?: number;
+  discount_percent?: number;
+  discount_amount_inr?: number;
+  discount_label?: string | null;
   total_amount_inr?: number;
   advance_amount_inr?: number;
   cancellation_reason: string | null;
@@ -62,11 +66,28 @@ export interface AdminTempLockItem {
   start_time: string;
   end_time: string;
   slot_count: number;
+  original_amount_inr?: number;
+  discount_percent?: number;
+  discount_amount_inr?: number;
+  discount_label?: string | null;
   total_amount_inr: number;
   advance_amount_inr: number;
   status?: 'active' | 'expired' | 'released';
   expires_at: string;
   released_at?: string | null;
+  created_at: string;
+}
+
+export interface AdminDiscountItem {
+  id: string;
+  name: string;
+  discount_percent: number;
+  start_date: string;
+  end_date: string;
+  start_hour?: number | null;
+  end_hour?: number | null;
+  time_window_label: string;
+  is_active: boolean;
   created_at: string;
 }
 
@@ -80,6 +101,7 @@ export interface AdminDashboardResponse {
   temp_locked_slots_count?: number;
   todays_schedule: AdminBookingItem[];
   active_locks?: AdminTempLockItem[];
+  discounts?: AdminDiscountItem[];
   recent_activity: AdminActivityItem[];
 }
 

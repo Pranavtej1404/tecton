@@ -4,6 +4,7 @@ import type {
   AdminBookingItem,
   AdminCalendarResponse,
   AdminDashboardResponse,
+  AdminDiscountItem,
   AdminLoginResponse,
   AdminSettingsResponse,
   AdminTempLockItem,
@@ -202,6 +203,44 @@ export function releaseAdminTempLock(lockGroupId: string): Promise<{
     payment_ref: string | null;
   }>(`/admin/bookings/locks/${encodeURIComponent(lockGroupId)}/release`, {
     method: 'POST',
+  });
+}
+
+export function fetchAdminDiscounts(): Promise<AdminDiscountItem[]> {
+  return apiRequest<AdminDiscountItem[]>('/admin/discounts');
+}
+
+export function createAdminDiscount(payload: {
+  name: string;
+  discount_percent: number;
+  start_date: string;
+  end_date: string;
+  start_hour?: number | null;
+  end_hour?: number | null;
+  is_active?: boolean;
+}): Promise<AdminDiscountItem> {
+  return apiRequest<AdminDiscountItem>('/admin/discounts', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function updateAdminDiscountStatus(
+  discountId: string,
+  isActive: boolean,
+): Promise<AdminDiscountItem> {
+  return apiRequest<AdminDiscountItem>(
+    `/admin/discounts/${encodeURIComponent(discountId)}`,
+    {
+      method: 'PATCH',
+      body: { is_active: isActive },
+    },
+  );
+}
+
+export function deleteAdminDiscount(discountId: string): Promise<void> {
+  return apiRequest<void>(`/admin/discounts/${encodeURIComponent(discountId)}`, {
+    method: 'DELETE',
   });
 }
 

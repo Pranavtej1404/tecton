@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ActiveTempLocksCard } from '@/components/admin/ActiveTempLocksCard';
+import { AdminDiscountsCard } from '@/components/admin/AdminDiscountsCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState, InlineAlert, LoadingIndicator } from '@/components/ui/StateFeedback';
@@ -126,6 +127,8 @@ export function AdminDashboardPage() {
               onReleaseLock={releaseLock}
               releasingLockId={releasingLockId}
             />
+
+            <AdminDiscountsCard discounts={dashboardQuery.data.discounts ?? []} />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 items-start">
               {/* Today's Schedule */}

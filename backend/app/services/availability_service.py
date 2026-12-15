@@ -15,6 +15,11 @@ from app.models.booking_slot import BookingSlot
 from app.models.slot_lock import SlotLock
 from app.schemas.admin import AdminCalendarResponse, AdminCalendarSlotItem
 from app.schemas.public import AvailabilityResponse, LockResponse, PublicSlotItem
+from app.services.discount_service import (
+    calculate_discounted_pricing,
+    find_best_discount_for_slot,
+    list_active_discounts_for_date,
+)
 from app.services.settings_service import get_or_create_app_settings
 from app.utils.booking_helpers import (
     acquire_slot_advisory_locks,
@@ -93,6 +98,8 @@ def get_public_availability(db: Session, target_date: date) -> AvailabilityRespo
     day_key = weekday_key_for_date(target_date)
     is_open = day_key in cfg.operating_days
     ref_local = now_local()
+    date_discounts = list_active_discounts_for_date(db, target_date)
+    base_rate = max(0, cfg.hourly_rate_inr)
 
     active_booked_hours = set(
         db.scalars(
@@ -141,6 +148,11 @@ def get_public_availability(db: Session, target_date: date) -> AvailabilityRespo
             state = "available"
             selectable = True
 
+        best_disc = find_best_discount_for_slot(date_discounts, target_date, hour)
+        disc_pct = best_disc.discount_percent if best_disc is not None else 0
+        disc_amt = (base_rate * disc_pct + 50) // 100 if base_rate > 0 and disc_pct > 0 else 0
+        eff_price = max(0, base_rate - disc_amt)
+
         slots.append(
             PublicSlotItem(
                 hour=hour,
@@ -148,6 +160,10 @@ def get_public_availability(db: Session, target_date: date) -> AvailabilityRespo
                 state=state,
                 is_past=past,
                 is_selectable=selectable,
+                base_price_inr=base_rate,
+                discount_percent=disc_pct,
+                effective_price_inr=eff_price,
+                discount_label=best_disc.name if best_disc is not None else None,
             )
         )
 
@@ -180,9 +196,16 @@ def create_slot_lock(
     cfg = get_or_create_app_settings(db)
     _validate_slots_within_schedule(cfg, target_date, sorted_hours)
 
-    total_amount_inr, advance_amount_inr = calculate_booking_amounts(
-        len(sorted_hours), cfg.hourly_rate_inr, cfg.advance_percent
+    date_discounts = list_active_discounts_for_date(db, target_date)
+    pricing = calculate_discounted_pricing(
+        date_discounts,
+        target_date,
+        sorted_hours,
+        cfg.hourly_rate_inr,
+        cfg.advance_percent,
     )
+    total_amount_inr = pricing.total_amount_inr
+    advance_amount_inr = pricing.advance_amount_inr
     upi_required = bool(settings.UPI_ID.strip() and advance_amount_inr > 0)
 
     clean_name = customer_name.strip() if customer_name and customer_name.strip() else None
@@ -281,6 +304,10 @@ def create_slot_lock(
                     payment_ref=payment_ref,
                     customer_name=clean_name,
                     mobile_number=clean_mobile,
+                    original_amount_inr=pricing.original_amount_inr,
+                    discount_percent=pricing.discount_percent,
+                    discount_amount_inr=pricing.discount_amount_inr,
+                    discount_label=pricing.discount_label,
                     slot_date=target_date,
                     hour_of_day=hour,
                     expires_at=expires_at,
@@ -311,6 +338,10 @@ def create_slot_lock(
         customer_name=clean_name,
         mobile_number=clean_mobile,
         hourly_rate_inr=cfg.hourly_rate_inr,
+        original_amount_inr=pricing.original_amount_inr,
+        discount_percent=pricing.discount_percent,
+        discount_amount_inr=pricing.discount_amount_inr,
+        discount_label=pricing.discount_label,
         total_amount_inr=total_amount_inr,
         advance_percent=cfg.advance_percent,
         advance_amount_inr=advance_amount_inr,

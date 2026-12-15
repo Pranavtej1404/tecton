@@ -13,6 +13,21 @@ export interface HourlySlot {
   note?: string;
   bookingCode?: string;
   customerName?: string;
+  basePriceInr?: number;
+  discountPercent?: number;
+  effectivePriceInr?: number;
+  discountLabel?: string | null;
+}
+
+export interface PublicDiscountItem {
+  id: string;
+  name: string;
+  discount_percent: number;
+  start_date: string;
+  end_date: string;
+  start_hour?: number | null;
+  end_hour?: number | null;
+  time_window_label: string;
 }
 
 export interface PublicTurfInfo {
@@ -28,6 +43,7 @@ export interface PublicTurfInfo {
   hourly_rate_inr?: number;
   advance_percent?: number;
   upi_payment_enabled?: boolean;
+  active_discounts?: PublicDiscountItem[];
   surface_spec: string;
   turf_dimensions: string;
   facility_notes: Record<string, string>;
@@ -47,6 +63,10 @@ export interface AvailabilityResponse {
     state: Exclude<SlotState, 'selected'>;
     is_past: boolean;
     is_selectable: boolean;
+    base_price_inr?: number;
+    discount_percent?: number;
+    effective_price_inr?: number;
+    discount_label?: string | null;
   }>;
 }
 
@@ -60,6 +80,10 @@ export interface SlotLockResponse {
   customer_name?: string | null;
   mobile_number?: string | null;
   hourly_rate_inr?: number;
+  original_amount_inr?: number;
+  discount_percent?: number;
+  discount_amount_inr?: number;
+  discount_label?: string | null;
   total_amount_inr?: number;
   advance_percent?: number;
   advance_amount_inr?: number;
@@ -82,6 +106,10 @@ export interface PublicBookingResponse {
   cancellation_eligible: boolean;
   cancellation_cutoff_hours: number;
   eligibility_reason: string;
+  original_amount_inr?: number;
+  discount_percent?: number;
+  discount_amount_inr?: number;
+  discount_label?: string | null;
   total_amount_inr?: number;
   advance_amount_inr?: number;
   balance_amount_inr?: number;

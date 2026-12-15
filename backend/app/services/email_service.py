@@ -196,6 +196,16 @@ def queue_temp_lock_email(
         ("Mobile Number", lock.mobile_number or "Not provided"),
         ("Date", date_label),
         ("Time Window", f"{window} ({duration})"),
+        *(
+            [
+                (
+                    "Discount Applied",
+                    f"{lock.discount_percent}% OFF ({lock.discount_label or 'Promo'}) · Saved {_format_inr(lock.discount_amount_inr)}",
+                )
+            ]
+            if lock.discount_amount_inr > 0
+            else []
+        ),
         ("Total Amount", _format_inr(lock.total_amount_inr)),
         (f"{lock.advance_percent}% Advance Due", _format_inr(lock.advance_amount_inr)),
         ("Payment Ref", ref),
@@ -243,6 +253,16 @@ def queue_booking_confirmed_email(
         ("Mobile Number", mobile_number),
         ("Date", date_label),
         ("Time Window", f"{window} ({duration})"),
+        *(
+            [
+                (
+                    "Discount Applied",
+                    f"{booking.discount_percent}% OFF ({booking.discount_label or 'Promo'}) · Saved {_format_inr(booking.discount_amount_inr)}",
+                )
+            ]
+            if booking.discount_amount_inr > 0
+            else []
+        ),
         ("Total Amount", _format_inr(booking.total_amount_inr)),
         ("Advance Paid", _format_inr(booking.advance_amount_inr)),
         ("Balance at Turf", _format_inr(balance)),

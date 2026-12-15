@@ -18,10 +18,12 @@ from app.schemas.admin import (
     AdminActivityResponse,
     AdminBookingItem,
     AdminDashboardResponse,
+    AdminDiscountItem,
     AdminTempLockItem,
 )
 from app.services.audit_service import record_audit_log
 from app.services.availability_service import get_public_availability, release_expired_locks
+from app.services.discount_service import format_discount_time_window, list_all_discounts
 from app.services.settings_service import get_or_create_app_settings
 from app.utils.booking_helpers import acquire_slot_advisory_locks, calculate_booking_amounts
 from app.utils.time import ensure_utc, format_hour_range, now_utc, pad_hour, today_local
@@ -68,6 +70,10 @@ def to_admin_booking_item(booking: Booking) -> AdminBookingItem:
         payment_provider=booking.payment_provider,
         payment_ref=booking.payment_ref,
         utr_number=booking.provider_order_id,
+        original_amount_inr=booking.original_amount_inr or booking.total_amount_inr,
+        discount_percent=booking.discount_percent,
+        discount_amount_inr=booking.discount_amount_inr,
+        discount_label=booking.discount_label,
         total_amount_inr=booking.total_amount_inr,
         advance_amount_inr=booking.advance_amount_inr,
         cancellation_reason=booking.cancellation_reason,
@@ -87,10 +93,23 @@ def _build_temp_lock_items(rows: list[SlotLock], cfg) -> list[AdminTempLockItem]
         start_hour = hours[0]
         end_hour = hours[-1] + 1
         slot_count = len(hours)
-        total_amount_inr, advance_amount_inr = calculate_booking_amounts(
-            slot_count, cfg.hourly_rate_inr, cfg.advance_percent
-        )
         first = group_rows[0]
+        if first.original_amount_inr > 0 or first.discount_amount_inr > 0:
+            original_amount_inr = first.original_amount_inr or (slot_count * max(0, cfg.hourly_rate_inr))
+            discount_percent = first.discount_percent
+            discount_amount_inr = first.discount_amount_inr
+            discount_label = first.discount_label
+            total_amount_inr = max(0, original_amount_inr - discount_amount_inr)
+            safe_pct = max(0, min(100, cfg.advance_percent))
+            advance_amount_inr = (total_amount_inr * safe_pct + 50) // 100
+        else:
+            total_amount_inr, advance_amount_inr = calculate_booking_amounts(
+                slot_count, cfg.hourly_rate_inr, cfg.advance_percent
+            )
+            original_amount_inr = total_amount_inr
+            discount_percent = 0
+            discount_amount_inr = 0
+            discount_label = None
         expires_utc = ensure_utc(first.expires_at)
         released_utc = ensure_utc(first.released_at) if first.released_at is not None else None
         if released_utc is None:
@@ -112,6 +131,10 @@ def _build_temp_lock_items(rows: list[SlotLock], cfg) -> list[AdminTempLockItem]
                 start_time=pad_hour(start_hour),
                 end_time=pad_hour(end_hour),
                 slot_count=slot_count,
+                original_amount_inr=original_amount_inr,
+                discount_percent=discount_percent,
+                discount_amount_inr=discount_amount_inr,
+                discount_label=discount_label,
                 total_amount_inr=total_amount_inr,
                 advance_amount_inr=advance_amount_inr,
                 status=lock_status,  # type: ignore[arg-type]
@@ -263,6 +286,7 @@ def get_dashboard_summary(db: Session) -> AdminDashboardResponse:
     logs = db.scalars(
         select(AuditLog).order_by(AuditLog.created_at.desc()).limit(10)
     ).all()
+    all_discounts = list_all_discounts(db)
 
     return AdminDashboardResponse(
         date=today,
@@ -274,6 +298,21 @@ def get_dashboard_summary(db: Session) -> AdminDashboardResponse:
         temp_locked_slots_count=temp_locked_slots_count,
         todays_schedule=[to_admin_booking_item(b) for b in todays_bookings],
         active_locks=active_locks,
+        discounts=[
+            AdminDiscountItem(
+                id=str(d.id),
+                name=d.name,
+                discount_percent=d.discount_percent,
+                start_date=d.start_date,
+                end_date=d.end_date,
+                start_hour=d.start_hour,
+                end_hour=d.end_hour,
+                time_window_label=format_discount_time_window(d.start_hour, d.end_hour),
+                is_active=d.is_active,
+                created_at=ensure_utc(d.created_at),
+            )
+            for d in all_discounts
+        ],
         recent_activity=[
             AdminActivityResponse(
                 id=str(log.id),

@@ -168,11 +168,31 @@ export function BookingConfirmationPage() {
                 </div>
                 {(bookingQuery.data.total_amount_inr ?? 0) > 0 && (
                   <>
+                    {(bookingQuery.data.discount_amount_inr ?? 0) > 0 && (
+                      <div className="py-3 flex justify-between gap-3">
+                        <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
+                          Discount ({bookingQuery.data.discount_percent ?? 0}% OFF
+                          {bookingQuery.data.discount_label
+                            ? ` · ${bookingQuery.data.discount_label}`
+                            : ''}
+                          )
+                        </dt>
+                        <dd className="font-mono text-cricket-red font-bold tabular-nums">
+                          -₹{(bookingQuery.data.discount_amount_inr ?? 0).toLocaleString('en-IN')}
+                        </dd>
+                      </div>
+                    )}
                     <div className="py-3 flex justify-between gap-3">
                       <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
                         Total Match Fee
                       </dt>
                       <dd className="font-mono tabular-nums">
+                        {(bookingQuery.data.discount_amount_inr ?? 0) > 0 &&
+                          (bookingQuery.data.original_amount_inr ?? 0) > 0 && (
+                            <span className="line-through text-secondary-ink mr-2">
+                              ₹{(bookingQuery.data.original_amount_inr ?? 0).toLocaleString('en-IN')}
+                            </span>
+                          )}
                         ₹{(bookingQuery.data.total_amount_inr ?? 0).toLocaleString('en-IN')}
                       </dd>
                     </div>

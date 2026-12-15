@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, Check, Copy, ExternalLink, Lock } from 'lucide-react';
+import { ArrowDown, Check, Copy, ExternalLink, Lock, Percent } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { BookingSummaryCard } from '@/components/booking/BookingSummaryCard';
 import { SlotGrid } from '@/components/booking/SlotGrid';
@@ -290,6 +290,10 @@ export function BookSlotPage() {
       isPast: s.is_past,
       isSelectable:
         s.is_selectable || (activeLock !== null && activeLock.hours.includes(s.hour)),
+      basePriceInr: s.base_price_inr ?? turfQuery.data?.hourly_rate_inr,
+      discountPercent: s.discount_percent ?? 0,
+      effectivePriceInr: s.effective_price_inr ?? s.base_price_inr ?? turfQuery.data?.hourly_rate_inr,
+      discountLabel: s.discount_label ?? null,
     }));
   }, [availabilityQuery.data, activeLock]);
 
@@ -328,6 +332,28 @@ export function BookSlotPage() {
             <span className="font-mono text-mono-sm uppercase">1 SLOT = 60 MINS</span>
           </div>
         </div>
+
+        {turfQuery.data?.active_discounts && turfQuery.data.active_discounts.length > 0 && (
+          <Card className="p-3.5 sm:p-4 bg-warm-beige border-2 border-cricket-red flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <Percent className="w-5 h-5 text-cricket-red shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <div className="font-headline text-headline-sm uppercase text-deep-pitch">
+                  Active Discount Offers
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-body text-body-sm text-secondary-ink">
+                  {turfQuery.data.active_discounts.map((disc) => (
+                    <span key={disc.id}>
+                      <strong className="text-cricket-red">{disc.discount_percent}% OFF</strong> ·{' '}
+                      {disc.name} ({formatDisplayDate(disc.start_date)} –{' '}
+                      {formatDisplayDate(disc.end_date)} · {disc.time_window_label})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Card>
+        )}
 
         {/* Two-Column Desktop / Stacked Mobile Interface */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
@@ -476,6 +502,13 @@ export function BookSlotPage() {
               selectedHours={selectedHours}
               hourlyRateInr={activeLock?.hourly_rate_inr ?? turfQuery.data?.hourly_rate_inr}
               advancePercent={activeLock?.advance_percent ?? turfQuery.data?.advance_percent}
+              selectedSlotItems={slots}
+              originalAmountInr={activeLock?.original_amount_inr}
+              discountPercent={activeLock?.discount_percent}
+              discountAmountInr={activeLock?.discount_amount_inr}
+              discountLabel={activeLock?.discount_label}
+              totalAmountInr={activeLock?.total_amount_inr}
+              advanceAmountInr={activeLock?.advance_amount_inr}
             />
 
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>

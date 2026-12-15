@@ -6,6 +6,7 @@ from app.models.blocked_slot import BlockedSlot
 from app.models.booking import Booking
 from app.models.booking_slot import BookingSlot
 from app.models.customer import Customer
+from app.models.discount import Discount
 from app.models.slot_lock import SlotLock
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "Booking",
     "BookingSlot",
     "Customer",
+    "Discount",
     "SlotLock",
     "TimestampMixin",
 ]

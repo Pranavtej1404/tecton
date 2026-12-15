@@ -72,7 +72,14 @@ export function SlotGrid({
                   <Check className="w-2.5 h-2.5" aria-hidden="true" />
                 </span>
               </div>
-              <span className="font-label text-label-sm uppercase">Selected · 1 Hr</span>
+              <div className="flex items-center justify-between w-full gap-1">
+                <span className="font-label text-label-sm uppercase">Selected · 1 Hr</span>
+                {typeof slot.effectivePriceInr === 'number' && slot.effectivePriceInr > 0 && (
+                  <span className="font-mono text-mono-sm font-bold tabular-nums">
+                    ₹{slot.effectivePriceInr.toLocaleString('en-IN')}
+                  </span>
+                )}
+              </div>
             </motion.button>
           );
         }
@@ -81,6 +88,11 @@ export function SlotGrid({
           slot.isSelectable ?? (slot.state === 'available' || slot.state === 'cancelled_open');
 
         if (selectable) {
+          const hasDiscount =
+            typeof slot.discountPercent === 'number' &&
+            slot.discountPercent > 0 &&
+            typeof slot.effectivePriceInr === 'number' &&
+            typeof slot.basePriceInr === 'number';
           return (
             <motion.button
               key={slot.hour}
@@ -91,10 +103,34 @@ export function SlotGrid({
               aria-pressed="false"
               className="min-h-[60px] sm:min-h-[68px] p-3 rounded-sm border bg-muted-beige text-on-muted-beige border-boundary-sand hover:border-cricket-red text-left flex flex-col justify-between transition-colors duration-state-change"
             >
-              <span className="font-mono text-mono-sm sm:text-mono-md tabular-nums">
-                {slot.label}
-              </span>
-              <span className="font-label text-label-sm uppercase text-deep-pitch">Available</span>
+              <div className="flex items-center justify-between w-full gap-1">
+                <span className="font-mono text-mono-sm sm:text-mono-md tabular-nums">
+                  {slot.label}
+                </span>
+                {hasDiscount && (
+                  <span className="px-1.5 py-0.5 rounded-sm bg-cricket-red text-on-cricket-red font-mono text-[10px] font-bold uppercase shrink-0">
+                    {slot.discountPercent}% OFF
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center justify-between w-full gap-1.5">
+                <span className="font-label text-label-sm uppercase text-deep-pitch">Available</span>
+                {hasDiscount ? (
+                  <span className="font-mono text-mono-sm font-bold text-cricket-red tabular-nums">
+                    <span className="line-through text-secondary-ink font-normal mr-1">
+                      ₹{slot.basePriceInr!.toLocaleString('en-IN')}
+                    </span>
+                    ₹{slot.effectivePriceInr!.toLocaleString('en-IN')}
+                  </span>
+                ) : (
+                  typeof slot.basePriceInr === 'number' &&
+                  slot.basePriceInr > 0 && (
+                    <span className="font-mono text-mono-sm text-secondary-ink tabular-nums">
+                      ₹{slot.basePriceInr.toLocaleString('en-IN')}
+                    </span>
+                  )
+                )}
+              </div>
             </motion.button>
           );
         }

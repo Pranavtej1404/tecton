@@ -217,6 +217,17 @@ export function ManageBookingPage() {
                       {record.eligibility_reason}
                     </dd>
                   </div>
+                  {(record.discount_amount_inr ?? 0) > 0 && (
+                    <div className="py-3 flex justify-between gap-3">
+                      <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">
+                        Discount Applied
+                      </dt>
+                      <dd className="font-mono text-cricket-red font-bold text-right">
+                        {record.discount_percent ?? 0}% OFF (-₹
+                        {(record.discount_amount_inr ?? 0).toLocaleString('en-IN')})
+                      </dd>
+                    </div>
+                  )}
                   {(record.advance_amount_inr ?? 0) > 0 && (
                     <div className="py-3 flex justify-between gap-3">
                       <dt className="font-label text-label-sm md:text-label-md uppercase text-secondary-ink">

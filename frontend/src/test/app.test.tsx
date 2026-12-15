@@ -8,7 +8,12 @@ import { SlotGrid } from '@/components/booking/SlotGrid';
 import { ImageFrame } from '@/components/ui/ImageFrame';
 import { normalizeApiBaseUrl } from '@/config/env';
 import { getAdminAccessToken, setAdminAccessToken } from '@/services/apiClient';
-import { summarizeSelectedSlots, toggleContiguousSlot } from '@/utils/slots';
+import {
+  addDaysIso,
+  summarizeSelectedSlots,
+  todayIsoKolkata,
+  toggleContiguousSlot,
+} from '@/utils/slots';
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
@@ -484,6 +489,7 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
 
   it('allows freeing a no_show booking slot and selecting future calendar ranges', async () => {
     const user = userEvent.setup();
+    const futureEndDate = addDaysIso(todayIsoKolkata(), 3);
     let calendarCalls = 0;
 
     mockFetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
@@ -567,7 +573,7 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
       if (url.includes('/admin/calendar/block') && init?.method === 'POST') {
         const body = JSON.parse(String(init.body));
         expect(body.reason).toBe('Scheduled maintenance');
-        expect(body.end_date).toBe('2026-12-15');
+        expect(body.end_date).toBe(futureEndDate);
         return jsonResponse({
           date: body.date,
           end_date: body.end_date,
@@ -610,7 +616,7 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
     expect(calendarCalls).toBeGreaterThanOrEqual(2);
 
     fireEvent.change(screen.getByLabelText(/Through Future Date/i), {
-      target: { value: '2026-12-15' },
+      target: { value: futureEndDate },
     });
     await user.type(screen.getByLabelText(/Block Reason/i), 'Scheduled maintenance');
     await user.click(screen.getByRole('checkbox', { name: /Select/i }));
@@ -909,5 +915,137 @@ describe('Integrated Admin Flows & Auth Guard (Sprint 6–8)', () => {
       await screen.findByText(/Released temporary lock \(TTPAY-77AB12\)/i),
     ).toBeInTheDocument();
     expect(await screen.findByText(/0 Active Holds/i)).toBeInTheDocument();
+  });
+
+  it('allows adding scheduled discounts in Admin Dashboard and auto-reduces client prices', async () => {
+    const user = userEvent.setup();
+    let createdDiscount: {
+      id: string;
+      name: string;
+      discount_percent: number;
+      start_date: string;
+      end_date: string;
+      start_hour: number | null;
+      end_hour: number | null;
+      time_window_label: string;
+      is_active: boolean;
+      created_at: string;
+    } | null = null;
+
+    mockFetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/admin/auth/me')) {
+        return jsonResponse({
+          id: 'adm-1',
+          username: 'admin',
+          email: 'admin@tecton.local',
+          full_name: 'Secretary',
+          is_active: true,
+        });
+      }
+      if (url.includes('/admin/discounts') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body));
+        createdDiscount = {
+          id: 'disc-1',
+          name: body.name,
+          discount_percent: body.discount_percent,
+          start_date: body.start_date,
+          end_date: body.end_date,
+          start_hour: body.start_hour ?? null,
+          end_hour: body.end_hour ?? null,
+          time_window_label: 'All Day',
+          is_active: true,
+          created_at: new Date().toISOString(),
+        };
+        return jsonResponse(createdDiscount, 201);
+      }
+      if (url.includes('/admin/dashboard')) {
+        return jsonResponse({
+          date: '2026-12-10',
+          todays_bookings_count: 0,
+          upcoming_bookings_count: 0,
+          available_slots_count: 14,
+          blocked_slots_count: 0,
+          cancelled_today_count: 0,
+          temp_locked_slots_count: 0,
+          todays_schedule: [],
+          active_locks: [],
+          discounts: createdDiscount ? [createdDiscount] : [],
+          recent_activity: [],
+        });
+      }
+      if (url.includes('/public/turf')) {
+        return jsonResponse({
+          ...SAMPLE_TURF,
+          hourly_rate_inr: 1000,
+          advance_percent: 20,
+          upi_payment_enabled: true,
+          active_discounts: [
+            {
+              id: 'disc-1',
+              name: 'Launch Offer',
+              discount_percent: 20,
+              start_date: '2026-12-10',
+              end_date: '2026-12-15',
+              start_hour: null,
+              end_hour: null,
+              time_window_label: 'All Day',
+            },
+          ],
+        });
+      }
+      if (url.includes('/public/slots/availability')) {
+        return jsonResponse({
+          ...SAMPLE_AVAILABILITY,
+          slots: [
+            {
+              hour: 18,
+              label: '18:00 – 19:00',
+              state: 'available',
+              is_past: false,
+              is_selectable: true,
+              base_price_inr: 1000,
+              discount_percent: 20,
+              effective_price_inr: 800,
+              discount_label: 'Launch Offer',
+            },
+            {
+              hour: 19,
+              label: '19:00 – 20:00',
+              state: 'available',
+              is_past: false,
+              is_selectable: true,
+              base_price_inr: 1000,
+              discount_percent: 20,
+              effective_price_inr: 800,
+              discount_label: 'Launch Offer',
+            },
+          ],
+        });
+      }
+      return jsonResponse([]);
+    });
+
+    const adminView = renderAtRoute('/admin/dashboard');
+    await user.type(await screen.findByLabelText(/Offer Title/i), 'Launch Offer');
+    const pctInput = screen.getByLabelText(/Discount \(%\)/i);
+    await user.clear(pctInput);
+    await user.type(pctInput, '20');
+    await user.click(screen.getByRole('button', { name: /Add Discount/i }));
+
+    expect(await screen.findByText(/Added 20% OFF discount "Launch Offer"/i)).toBeInTheDocument();
+    expect(screen.getAllByText('20% OFF').length).toBeGreaterThan(0);
+    adminView.unmount();
+
+    renderAtRoute('/book');
+    expect(await screen.findByText(/Active Discount Offers/i)).toBeInTheDocument();
+    expect(screen.getAllByText('₹800').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: /18:00 – 19:00/i }));
+    await user.click(screen.getByRole('button', { name: /19:00 – 20:00/i }));
+
+    expect(screen.getByText(/20% OFF · Launch Offer/i)).toBeInTheDocument();
+    expect(screen.getByText('-₹400')).toBeInTheDocument();
+    expect(screen.getByText('₹1,600')).toBeInTheDocument();
+    expect(screen.getByText('₹320')).toBeInTheDocument();
   });
 });
