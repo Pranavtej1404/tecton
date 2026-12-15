@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin
@@ -29,6 +29,11 @@ from app.services.admin_service import (
     verify_admin_booking_payment,
 )
 from app.services.booking_service import create_manual_booking
+from app.services.email_service import (
+    queue_booking_cancelled_email,
+    queue_booking_confirmed_email,
+    queue_payment_decision_email,
+)
 
 router = APIRouter(prefix="/admin/bookings", tags=["Admin Bookings"])
 
@@ -80,12 +85,21 @@ def export_bookings(
 @router.post("/manual", response_model=AdminBookingItem, status_code=status.HTTP_201_CREATED)
 def create_admin_manual_booking(
     payload: AdminManualBookingRequest,
+    background_tasks: BackgroundTasks,
     admin: AdminUser = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> AdminBookingItem:
     """Create a manual phone/walk-in booking using the same slot availability & locking rules."""
     booking = create_manual_booking(db, payload, admin_id=admin.id)
-    return to_admin_booking_item(booking)
+    item = to_admin_booking_item(booking)
+    queue_booking_confirmed_email(
+        background_tasks,
+        db,
+        booking=item,
+        mobile_number=item.mobile_number,
+        source_label=f"Admin Manual ({admin.full_name})",
+    )
+    return item
 
 
 @router.get("/locks", response_model=list[AdminTempLockItem])
@@ -131,34 +145,55 @@ def get_booking_detail(
 def patch_booking_status(
     booking_id_or_code: str,
     payload: AdminStatusUpdateRequest,
+    background_tasks: BackgroundTasks,
     admin: AdminUser = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> AdminBookingItem:
     """Update booking status (e.g., completed, no_show, expired, cancelled) with audit logging."""
-    return update_admin_booking_status(
+    item = update_admin_booking_status(
         db,
         booking_id_or_code,
         payload.status,
         payload.reason,
         admin_id=admin.id,
     )
+    if payload.status == "cancelled":
+        queue_booking_cancelled_email(
+            background_tasks,
+            db,
+            booking=item,
+            mobile_number=item.mobile_number,
+            cancelled_by=f"Admin ({admin.full_name})",
+            reason=item.cancellation_reason,
+        )
+    return item
 
 
 @router.post("/{booking_id_or_code}/cancel", response_model=AdminBookingItem)
 def post_admin_cancel_booking(
     booking_id_or_code: str,
     payload: AdminCancelBookingRequest,
+    background_tasks: BackgroundTasks,
     admin: AdminUser = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> AdminBookingItem:
     """Cancel a booking as admin (supports cutoff override, logged to audit_logs)."""
-    return cancel_admin_booking(
+    item = cancel_admin_booking(
         db,
         booking_id_or_code,
         payload.reason,
         payload.override_cutoff,
         admin_id=admin.id,
     )
+    queue_booking_cancelled_email(
+        background_tasks,
+        db,
+        booking=item,
+        mobile_number=item.mobile_number,
+        cancelled_by=f"Admin ({admin.full_name})",
+        reason=item.cancellation_reason,
+    )
+    return item
 
 
 @router.post("/{booking_id_or_code}/release-slots", response_model=AdminBookingItem)
@@ -181,14 +216,23 @@ def post_admin_release_booking_slots(
 def post_admin_verify_booking_payment(
     booking_id_or_code: str,
     payload: AdminVerifyPaymentRequest,
+    background_tasks: BackgroundTasks,
     admin: AdminUser = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> AdminBookingItem:
     """Verify or reject a customer's 20% UPI advance payment."""
-    return verify_admin_booking_payment(
+    item = verify_admin_booking_payment(
         db,
         booking_id_or_code,
         payload.decision,
         payload.note,
         admin_id=admin.id,
     )
+    queue_payment_decision_email(
+        background_tasks,
+        db,
+        booking=item,
+        decision=payload.decision,
+        note=payload.note,
+    )
+    return item

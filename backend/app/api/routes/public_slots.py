@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import rate_limit_public_lock
@@ -16,6 +16,7 @@ from app.services.availability_service import (
     get_public_availability,
     release_slot_lock,
 )
+from app.services.email_service import queue_temp_lock_email
 
 router = APIRouter(prefix="/public/slots", tags=["Public Slots"])
 
@@ -37,16 +38,19 @@ def fetch_slot_availability(
 )
 def lock_slots(
     payload: CreateLockRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> LockResponse:
     """Create a temporary server-side hold on contiguous 1-hour slots."""
-    return create_slot_lock(
+    lock = create_slot_lock(
         db,
         payload.date,
         payload.hours,
         customer_name=payload.customer_name,
         mobile_number=payload.mobile_number,
     )
+    queue_temp_lock_email(background_tasks, db, lock)
+    return lock
 
 
 @router.delete("/locks/{lock_group_id}", status_code=status.HTTP_204_NO_CONTENT)

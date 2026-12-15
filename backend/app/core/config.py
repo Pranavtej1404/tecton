@@ -52,8 +52,14 @@ class Settings(BaseSettings):
     DEFAULT_ADVANCE_PERCENT: int = 20
 
     # UPI advance payment settings (set UPI_ID here or via UPI_ID env var)
-    UPI_ID: str = "vinayakrajud@okhdfcbank"
+    UPI_ID: str = "8985275276@sbi"
     UPI_PAYEE_NAME: str = "Tecton Turf"
+
+    # Automated admin email notifications via Resend HTTP API
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = "Tecton Turf <onboarding@resend.dev>"
+    ADMIN_NOTIFICATION_EMAILS: str = ""
+    FRONTEND_PUBLIC_URL: str = "https://turf.thetectongroup.com"
 
     # Rate limiting defaults (requests per window_seconds)
     PUBLIC_LOOKUP_RATE_LIMIT: int = 20

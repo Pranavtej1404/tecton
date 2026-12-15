@@ -734,3 +734,114 @@ def test_admin_dashboard_lists_and_releases_active_temp_locks(
     ).json()
     assert next(s for s in avail_after["slots"] if s["hour"] == 18)["is_selectable"] is True
     assert next(s for s in avail_after["slots"] if s["hour"] == 20)["is_selectable"] is True
+
+
+def test_automated_admin_emails_via_resend_for_booking_lifecycle(
+    api_client,
+    isolated_db_session,
+    monkeypatch,
+) -> None:
+    import httpx
+    from app.models.admin_user import AdminUser
+    from app.core.security import hash_password
+
+    sent_payloads: list[dict[str, object]] = []
+
+    def fake_httpx_post(url: str, *, headers=None, json=None, timeout=None):
+        sent_payloads.append({"url": url, "headers": headers, "json": json})
+        return httpx.Response(200, json={"id": "email_123"})
+
+    monkeypatch.setattr(settings, "UPI_ID", "vinayakrajud@okhdfcbank")
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "re_test_123456")
+    monkeypatch.setattr(settings, "ADMIN_NOTIFICATION_EMAILS", "")
+    monkeypatch.setattr(httpx, "post", fake_httpx_post)
+
+    # Add Pranav + Vinayak as active admins alongside seeded testadmin
+    with isolated_db_session() as db:
+        db.add_all(
+            [
+                AdminUser(
+                    username="pranavtej",
+                    email="npranavtej@gmail.com",
+                    password_hash=hash_password("Pass1234!"),
+                    full_name="Pranav Tej",
+                    is_active=True,
+                ),
+                AdminUser(
+                    username="vinayak",
+                    email="vinayakrajud@gmail.com",
+                    password_hash=hash_password("Pass1234!"),
+                    full_name="Vinayak Raju",
+                    is_active=True,
+                ),
+            ]
+        )
+        db.commit()
+
+    target = _future_date(5)
+
+    # 1. Temp Lock -> triggers Temp Lock email with full details & all active admin recipients
+    lock_resp = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/slots/locks",
+        json={
+            "date": target.isoformat(),
+            "hours": [18, 19],
+            "customer_name": "Arjun Nair",
+            "mobile_number": "9820144821",
+        },
+    )
+    assert lock_resp.status_code == 201
+    lock_data = lock_resp.json()
+
+    assert len(sent_payloads) == 1
+    lock_email = sent_payloads[-1]["json"]
+    assert lock_email["to"] == [
+        "testadmin@tecton.local",
+        "npranavtej@gmail.com",
+        "vinayakrajud@gmail.com",
+    ]
+    assert "Temp Lock" in lock_email["subject"]
+    assert lock_data["payment_ref"] in lock_email["text"]
+    assert "Arjun Nair" in lock_email["text"]
+    assert "9820144821" in lock_email["text"]
+
+    # 2. Confirm Booking -> triggers Booking Confirmed email with UTR + payment ref + balance
+    book_resp = api_client.post(
+        f"{settings.API_V1_PREFIX}/public/bookings",
+        json={
+            "lock_group_id": lock_data["lock_group_id"],
+            "lock_token": lock_data["lock_token"],
+            "customer_name": "Arjun Nair",
+            "mobile_number": "9820144821",
+            "utr_number": "435128901234",
+        },
+    )
+    assert book_resp.status_code == 201
+    booking_code = book_resp.json()["booking_code"]
+
+    assert len(sent_payloads) == 2
+    booked_email = sent_payloads[-1]["json"]
+    assert f"Booking Confirmed: {booking_code}" in booked_email["subject"]
+    assert "435128901234" in booked_email["text"]
+    assert "₹1,600" in booked_email["text"]
+
+    # 3. Verify Payment -> triggers Payment Verified email
+    _login_admin(api_client)
+    verify_resp = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/bookings/{booking_code}/verify-payment",
+        json={"decision": "verify", "note": "Matched on HDFC"},
+    )
+    assert verify_resp.status_code == 200
+    assert len(sent_payloads) == 3
+    assert "Payment Verified" in sent_payloads[-1]["json"]["subject"]
+    assert "Matched on HDFC" in sent_payloads[-1]["json"]["text"]
+
+    # 4. Cancel Booking -> triggers Booking Cancelled email
+    cancel_resp = api_client.post(
+        f"{settings.API_V1_PREFIX}/admin/bookings/{booking_code}/cancel",
+        json={"reason": "Rain cancellation", "override_cutoff": True},
+    )
+    assert cancel_resp.status_code == 200
+    assert len(sent_payloads) == 4
+    assert f"Booking Cancelled: {booking_code}" in sent_payloads[-1]["json"]["subject"]
+    assert "Rain cancellation" in sent_payloads[-1]["json"]["text"]

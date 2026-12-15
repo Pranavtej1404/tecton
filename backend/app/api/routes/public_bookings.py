@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import rate_limit_public_lookup
@@ -15,6 +15,11 @@ from app.services.booking_service import (
     get_public_booking_by_code,
     lookup_public_booking,
 )
+from app.services.email_service import (
+    queue_booking_cancelled_email,
+    queue_booking_confirmed_email,
+)
+from app.utils.booking_helpers import normalize_mobile
 
 router = APIRouter(prefix="/public/bookings", tags=["Public Bookings"])
 
@@ -22,10 +27,19 @@ router = APIRouter(prefix="/public/bookings", tags=["Public Bookings"])
 @router.post("", response_model=PublicBookingResponse, status_code=status.HTTP_201_CREATED)
 def create_booking(
     payload: CreateBookingRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> PublicBookingResponse:
     """Confirm a booking transactionally from an active temporary slot lock."""
-    return create_booking_from_lock(db, payload)
+    res = create_booking_from_lock(db, payload)
+    queue_booking_confirmed_email(
+        background_tasks,
+        db,
+        booking=res,
+        mobile_number=normalize_mobile(payload.mobile_number),
+        source_label="Online Guest Checkout",
+    )
+    return res
 
 
 @router.post(
@@ -62,7 +76,17 @@ def get_booking_confirmation(
 def cancel_booking(
     booking_code: str,
     payload: CustomerCancelRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> PublicBookingResponse:
     """Cancel an eligible customer booking after verifying registered mobile number and cutoff policy."""
-    return cancel_public_booking(db, booking_code, payload.mobile_number, payload.reason)
+    res = cancel_public_booking(db, booking_code, payload.mobile_number, payload.reason)
+    queue_booking_cancelled_email(
+        background_tasks,
+        db,
+        booking=res,
+        mobile_number=normalize_mobile(payload.mobile_number),
+        cancelled_by="Customer",
+        reason=payload.reason or "Cancelled by customer",
+    )
+    return res

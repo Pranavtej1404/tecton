@@ -18,8 +18,9 @@ from app.services.settings_service import get_or_create_app_settings
 
 @pytest.fixture(autouse=True)
 def _reset_upi_config_for_tests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Default UPI_ID to empty in tests unless a test explicitly enables UPI."""
+    """Default UPI_ID and RESEND_API_KEY to empty in tests unless explicitly enabled."""
     monkeypatch.setattr(settings, "UPI_ID", "")
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "")
 
 
 @pytest.fixture()

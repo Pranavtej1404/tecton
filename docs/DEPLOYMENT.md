@@ -91,6 +91,8 @@ Static hosts such as Netlify or Cloudflare Pages can also use the included [fron
   - Set `BACKEND_CORS_ORIGINS=https://turf.thetectongroup.com` (comma-separated without trailing slashes, though trailing slashes are normalized automatically).
   - Optionally set `BACKEND_CORS_ORIGIN_REGEX=https://.*\.vercel\.app` if you also want Vercel preview deployments to connect.
   - Set `ADMIN_JWT_SECRET` to a 64-character random hex string (never leave a placeholder).
+  - Set `UPI_ID` (or configure it in `backend/app/core/config.py`) and `UPI_PAYEE_NAME` for 20% UPI advance collection (`DEFAULT_HOURLY_RATE_INR` and `DEFAULT_ADVANCE_PERCENT` set the DB defaults, editable later in Admin Settings).
+  - Set `RESEND_API_KEY` (from `https://resend.com`), `EMAIL_FROM` (e.g. `Tecton Turf <noreply@alerts.thetectongroup.com>` once your GoDaddy DNS is verified in Resend, or `Tecton Turf <onboarding@resend.dev>` for owner-only testing), `FRONTEND_PUBLIC_URL=https://turf.thetectongroup.com`, and optionally `ADMIN_NOTIFICATION_EMAILS` (leave blank to email all active admin users in Supabase).
   - Run `alembic upgrade head` and `python -m app.cli seed-admin --allow-production` against Supabase when initializing a fresh database.
   - Note: in `APP_ENV=production`, admin login sets `SameSite=None; Secure` cookies **and** returns a signed Bearer `access_token` so cross-origin admin sessions work even when browsers restrict third-party cookies.
 - **Vercel (`frontend`):**
