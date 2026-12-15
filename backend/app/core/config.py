@@ -57,7 +57,7 @@ class Settings(BaseSettings):
 
     # Automated admin email notifications via Resend HTTP API
     RESEND_API_KEY: str = ""
-    EMAIL_FROM: str = "Tecton Turf <onboarding@resend.dev>"
+    EMAIL_FROM: str = "Tecton Turf <noreply@turf.thetectongroup.com>"
     ADMIN_NOTIFICATION_EMAILS: str = ""
     FRONTEND_PUBLIC_URL: str = "https://turf.thetectongroup.com"
 

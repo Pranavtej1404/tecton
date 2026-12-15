@@ -119,7 +119,7 @@ def send_resend_email(
     if not api_key or not recipients:
         return
 
-    from_addr = settings.EMAIL_FROM.strip() or "Tecton Turf <onboarding@resend.dev>"
+    from_addr = settings.EMAIL_FROM.strip() or "Tecton Turf <noreply@turf.thetectongroup.com>"
     base_payload: dict[str, object] = {
         "from": from_addr,
         "to": recipients,
